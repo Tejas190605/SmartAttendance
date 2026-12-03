@@ -193,9 +193,38 @@ def demo_portal(role):
     if role_upper not in ("STUDENT", "TEACHER"):
         return ("Forbidden", 403)
 
-    if not User.query.filter_by(role=role_upper).first():
-        from scripts.seed_demo_accounts import seed_accounts
-        seed_accounts()
+    from app.database import db
+    from app.models import AcademicClass, Subject, TeacherAssignment, Student
+
+    dept = "Computer Science"
+    academic_class = AcademicClass.query.filter_by(name="BE-CS-A").first()
+    if not academic_class:
+        academic_class = AcademicClass(
+            name="BE-CS-A", department=dept, academic_year="2026-2027", semester=6, division="A"
+        )
+        db.session.add(academic_class)
+        db.session.flush()
+
+    subj = Subject.query.filter_by(code="CS301").first()
+    if not subj:
+        subj = Subject(code="CS301", name="Software Engineering", department=dept, semester=6)
+        db.session.add(subj)
+        db.session.flush()
+
+    if not Student.query.filter_by(student_id="STU-101").first():
+        db.session.add(
+            Student(
+                student_id="STU-101",
+                name="Aarav Kulkarni (Synthetic)",
+                department=dept,
+                roll_number=101,
+                class_id=academic_class.id,
+            )
+        )
+        db.session.commit()
+
+    from scripts.seed_demo_accounts import seed_accounts
+    seed_accounts()
 
     target_user = (
         User.query.filter_by(role="TEACHER", username="prof_patil").first()
