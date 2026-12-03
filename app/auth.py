@@ -193,68 +193,21 @@ def demo_portal(role):
     if role_upper not in ("STUDENT", "TEACHER"):
         return ("Forbidden", 403)
 
-    from app.database import db
-    from app.models import AcademicClass, Subject, TeacherAssignment, Student
+    if not User.query.filter_by(role=role_upper).first():
+        from scripts.seed_demo_accounts import seed_accounts
+        seed_accounts()
 
-    dept = "Computer Science"
-    teacher = User.query.filter_by(username="demo_prof_deshmukh").first()
-    if not teacher:
-        teacher = User(
-            username="demo_prof_deshmukh",
-            name="Prof. Rajesh Deshmukh (Demo)",
-            email="demo.teacher@college.edu",
-            department=dept,
-            role="TEACHER",
-            is_active=True,
-        )
-        teacher.set_password("DemoTeacher!99")
-        db.session.add(teacher)
-        db.session.flush()
+    target_user = (
+        User.query.filter_by(role="TEACHER", username="prof_patil").first()
+        or User.query.filter_by(role="TEACHER").first()
+        if role_upper == "TEACHER"
+        else User.query.filter_by(role="STUDENT", username="stu_101").first()
+        or User.query.filter_by(role="STUDENT").first()
+    )
+    if not target_user:
+        flash("Demo account could not be initialized.", "warning")
+        return redirect(url_for("auth.login"))
 
-    ac = AcademicClass.query.filter_by(department=dept, year="TY", division="A").first()
-    if not ac:
-        ac = AcademicClass(department=dept, year="TY", division="A")
-        db.session.add(ac)
-        db.session.flush()
-
-    subj = Subject.query.filter_by(code="CS301").first()
-    if not subj:
-        subj = Subject(name="Software Engineering", code="CS301", department=dept, year="TY")
-        db.session.add(subj)
-        db.session.flush()
-
-    if not TeacherAssignment.query.filter_by(teacher_id=teacher.id, class_id=ac.id, subject_id=subj.id).first():
-        db.session.add(TeacherAssignment(teacher_id=teacher.id, class_id=ac.id, subject_id=subj.id))
-
-    stu_user = User.query.filter_by(username="demo_stu_010").first()
-    if not stu_user:
-        stu_user = User(
-            username="demo_stu_010",
-            name="Aarav Kulkarni (Synthetic)",
-            email="demo.stu010@college.edu",
-            department=dept,
-            role="STUDENT",
-            is_active=True,
-        )
-        stu_user.set_password("DemoStudent!99")
-        db.session.add(stu_user)
-        db.session.flush()
-
-    if not Student.query.filter_by(student_id="DEMO-STU-010").first():
-        db.session.add(
-            Student(
-                student_id="DEMO-STU-010",
-                name="Aarav Kulkarni (Synthetic)",
-                department=dept,
-                year="TY",
-                division="A",
-                roll_no="10",
-                user_id=stu_user.id,
-            )
-        )
-
-    db.session.commit()
-    target_user = teacher if role_upper == "TEACHER" else stu_user
     session.clear()
     session["user_id"] = target_user.id
     session["username"] = target_user.username
