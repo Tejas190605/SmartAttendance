@@ -2,6 +2,21 @@
 
 A full-stack, hardware-integrated Smart Attendance System built from scratch with **Python (Flask)**, **SQLite**, **Arduino Uno (16×2 I²C LCD)**, and **cryptographically signed QR codes**.
 
+
+## Live Demo & Screenshots
+
+- **Live Application:** [https://smart-attendance-web-zkwl.onrender.com](https://smart-attendance-web-zkwl.onrender.com)
+- **Demo Access:** Cloud software demonstration (`ARDUINO_ENABLED=false`; physical LCD requires local serial hardware)
+
+![SmartAttendance Desktop Overview](docs/screenshots/01-overview.png)
+
+<details>
+<summary>Mobile Responsive View</summary>
+
+![SmartAttendance Mobile View](docs/screenshots/02-mobile-view.png)
+
+</details>
+
 ---
 
 ## 1. Hardware Architecture & Wiring
@@ -253,5 +268,4 @@ python -m pytest tests/ -q
 
 - **Software Verification**: Automated tests verify SQLite models, cryptographic QR token generation/tampering checks, attendance duplicate rules, role-based access control (RBAC), CSV exports, and serial disconnection resilience (`pyserial` mocked/disabled when `ARDUINO_ENABLED=false`).
 - **Hardware Verification**: Physical Arduino Uno + 16×2 I²C LCD (`0x27`) serial display and smartphone HTTPS camera scanning require a connected USB serial device and local network access; physical hardware tests are not executed in headless CI.
-
 
