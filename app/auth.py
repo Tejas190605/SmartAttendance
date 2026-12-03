@@ -185,3 +185,82 @@ def switch_role(role):
     flash(f"Account for role '{role}' could not be located.", "warning")
     return redirect(url_for("auth.login"))
 
+
+@auth_bp.route("/demo/<role>")
+def demo_portal(role):
+    """Safe cloud demonstration entrypoint for synthetic Student or Teacher portal (never HOD)."""
+    role_upper = role.upper()
+    if role_upper not in ("STUDENT", "TEACHER"):
+        return ("Forbidden", 403)
+
+    from app.database import db
+    from app.models import AcademicClass, Subject, TeacherAssignment, Student
+
+    dept = "Computer Science"
+    teacher = User.query.filter_by(username="demo_prof_deshmukh").first()
+    if not teacher:
+        teacher = User(
+            username="demo_prof_deshmukh",
+            name="Prof. Rajesh Deshmukh (Demo)",
+            email="demo.teacher@college.edu",
+            department=dept,
+            role="TEACHER",
+            is_active=True,
+        )
+        teacher.set_password("DemoTeacher!99")
+        db.session.add(teacher)
+        db.session.flush()
+
+    ac = AcademicClass.query.filter_by(department=dept, year="TY", division="A").first()
+    if not ac:
+        ac = AcademicClass(department=dept, year="TY", division="A")
+        db.session.add(ac)
+        db.session.flush()
+
+    subj = Subject.query.filter_by(code="CS301").first()
+    if not subj:
+        subj = Subject(name="Software Engineering", code="CS301", department=dept, year="TY")
+        db.session.add(subj)
+        db.session.flush()
+
+    if not TeacherAssignment.query.filter_by(teacher_id=teacher.id, class_id=ac.id, subject_id=subj.id).first():
+        db.session.add(TeacherAssignment(teacher_id=teacher.id, class_id=ac.id, subject_id=subj.id))
+
+    stu_user = User.query.filter_by(username="demo_stu_010").first()
+    if not stu_user:
+        stu_user = User(
+            username="demo_stu_010",
+            name="Aarav Kulkarni (Synthetic)",
+            email="demo.stu010@college.edu",
+            department=dept,
+            role="STUDENT",
+            is_active=True,
+        )
+        stu_user.set_password("DemoStudent!99")
+        db.session.add(stu_user)
+        db.session.flush()
+
+    if not Student.query.filter_by(student_id="DEMO-STU-010").first():
+        db.session.add(
+            Student(
+                student_id="DEMO-STU-010",
+                name="Aarav Kulkarni (Synthetic)",
+                department=dept,
+                year="TY",
+                division="A",
+                roll_no="10",
+                user_id=stu_user.id,
+            )
+        )
+
+    db.session.commit()
+    target_user = teacher if role_upper == "TEACHER" else stu_user
+    session.clear()
+    session["user_id"] = target_user.id
+    session["username"] = target_user.username
+    session["name"] = target_user.name
+    session["role"] = target_user.role
+    session["department"] = target_user.department
+    flash(f"Cloud Demo Session active: {target_user.name} ({target_user.role}).", "success")
+    return redirect(get_portal_redirect(target_user.role))
+
