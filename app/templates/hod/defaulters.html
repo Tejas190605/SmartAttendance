@@ -1,0 +1,241 @@
+{% extends "base.html" %}
+
+{% block title %}Live Defaulter Generator &bull; HOD &bull; Smart Attendance{% endblock %}
+
+{% block content %}
+<div class="dashboard-container">
+  <!-- Top Navigation -->
+  <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.25rem; flex-wrap: wrap; gap: 1rem;">
+    <div>
+      <div style="font-size: 0.88rem; color: var(--text-muted); margin-bottom: 0.25rem;">
+        <a href="{{ url_for('hod.dashboard') }}" style="color: var(--primary); text-decoration: none;">&larr; HOD Dashboard</a>
+        <span> / </span>
+        <span>Live Defaulter Evaluation</span>
+      </div>
+      <h1 style="font-size: 1.6rem; font-weight: 800; color: var(--neutral-900);">Defaulter List Generator</h1>
+    </div>
+
+    <div style="display: flex; gap: 0.5rem;" class="no-print">
+      <button type="button" onclick="window.print()" class="btn btn-outline" style="font-weight: 600;">
+        Print Report
+      </button>
+      <button type="button" onclick="openPublishModal()" class="btn btn-primary" style="font-weight: 700;">
+        Publish &amp; Archive Snapshot &rarr;
+      </button>
+    </div>
+  </div>
+
+  <!-- Sub-Navigation Tabs -->
+  <div style="display: flex; gap: 0.6rem; margin-bottom: 1.5rem; border-bottom: 2px solid var(--neutral-200); padding-bottom: 0.75rem;" class="no-print">
+    <a href="{{ url_for('hod.defaulter_list') }}" class="btn btn-primary btn-sm" style="font-weight: 700;">
+      Live Evaluation (Live DB)
+    </a>
+    <a href="{{ url_for('hod.list_snapshots') }}" class="btn btn-outline btn-sm" style="font-weight: 600;">
+      Published Notices Archive &rarr;
+    </a>
+  </div>
+
+  <!-- Filter Bar -->
+  <div class="card no-print" style="padding: 1.25rem 1.5rem; margin-bottom: 1.5rem; background: #ffffff; box-shadow: var(--shadow-sm);">
+    <form method="GET" action="{{ url_for('hod.defaulter_list') }}" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)) auto; gap: 1rem; align-items: end;">
+      <div>
+        <label for="class_id" style="display: block; font-size: 0.82rem; font-weight: 700; color: var(--neutral-700); margin-bottom: 0.35rem; text-transform: uppercase; letter-spacing: 0.04em;">Academic Class</label>
+        <select name="class_id" id="class_id" class="form-control" style="width: 100%; padding: 0.65rem 0.85rem; font-size: 0.9rem;">
+          <option value="">All Classes</option>
+          {% for c in classes %}
+          <option value="{{ c.id }}" {% if selected_class_id == c.id %}selected{% endif %}>{{ c.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div>
+        <label for="subject_id" style="display: block; font-size: 0.82rem; font-weight: 700; color: var(--neutral-700); margin-bottom: 0.35rem; text-transform: uppercase; letter-spacing: 0.04em;">Curriculum Subject</label>
+        <select name="subject_id" id="subject_id" class="form-control" style="width: 100%; padding: 0.65rem 0.85rem; font-size: 0.9rem;">
+          <option value="">All Subjects</option>
+          {% for s in subjects %}
+          <option value="{{ s.id }}" {% if selected_subject_id == s.id %}selected{% endif %}>{{ s.code }} - {{ s.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div>
+        <label for="filter" style="display: block; font-size: 0.82rem; font-weight: 700; color: var(--neutral-700); margin-bottom: 0.35rem; text-transform: uppercase; letter-spacing: 0.04em;">Attendance Standing</label>
+        <select name="filter" id="filter" class="form-control" style="width: 100%; padding: 0.65rem 0.85rem; font-size: 0.9rem;">
+          <option value="DEFAULTER" {% if selected_filter == 'DEFAULTER' %}selected{% endif %}>Defaulters Only (&lt;{{ policy.min_attendance_percent }}%)</option>
+          <option value="AT_RISK" {% if selected_filter == 'AT_RISK' %}selected{% endif %}>At Risk Only ({{ policy.min_attendance_percent }}% &ndash; {{ policy.at_risk_threshold_percent }}%)</option>
+          <option value="ALL" {% if selected_filter == 'ALL' %}selected{% endif %}>All Evaluated Records</option>
+        </select>
+      </div>
+
+      <div>
+        <label for="q" style="display: block; font-size: 0.82rem; font-weight: 700; color: var(--neutral-700); margin-bottom: 0.35rem; text-transform: uppercase; letter-spacing: 0.04em;">Search Student</label>
+        <input type="text" name="q" id="q" value="{{ search_q or '' }}" placeholder="Name, Roll or ID" class="form-control" style="width: 100%; padding: 0.65rem 0.85rem; font-size: 0.9rem;">
+      </div>
+
+      <div>
+        <button type="submit" class="btn btn-primary" style="padding: 0.65rem 1.35rem; font-weight: 700; width: 100%;">Filter Roster</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- Summary Statistics Bar -->
+  <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem; margin-bottom: 1.75rem;">
+    <div class="card" style="padding: 1.25rem; border-top: 4px solid var(--danger); box-shadow: var(--shadow-sm);">
+      <div style="font-size: 0.78rem; font-weight: 700; color: var(--danger); text-transform: uppercase; letter-spacing: 0.05em;">Defaulter Count</div>
+      <div style="font-size: 2rem; font-weight: 900; color: var(--danger); margin: 0.25rem 0 0.15rem;">{{ total_defaulters }}</div>
+      <div style="font-size: 0.82rem; color: var(--text-muted);">&lt; {{ policy.min_attendance_percent }}% institutional minimum</div>
+    </div>
+    <div class="card" style="padding: 1.25rem; border-top: 4px solid var(--warning); box-shadow: var(--shadow-sm);">
+      <div style="font-size: 0.78rem; font-weight: 700; color: var(--warning); text-transform: uppercase; letter-spacing: 0.05em;">At-Risk Students</div>
+      <div style="font-size: 2rem; font-weight: 900; color: var(--warning); margin: 0.25rem 0 0.15rem;">{{ total_at_risk }}</div>
+      <div style="font-size: 0.82rem; color: var(--text-muted);">{{ policy.min_attendance_percent }}% &ndash; {{ policy.at_risk_threshold_percent }}% attendance</div>
+    </div>
+    <div class="card" style="padding: 1.25rem; border-top: 4px solid var(--primary); box-shadow: var(--shadow-sm);">
+      <div style="font-size: 0.78rem; font-weight: 700; color: var(--primary); text-transform: uppercase; letter-spacing: 0.05em;">Records Evaluated</div>
+      <div style="font-size: 2rem; font-weight: 900; color: var(--neutral-900); margin: 0.25rem 0 0.15rem;">{{ total_evaluated }}</div>
+      <div style="font-size: 0.82rem; color: var(--text-muted);">Department of {{ policy.department }}</div>
+    </div>
+    <div class="card" style="padding: 1.25rem; border-top: 4px solid #7c3aed; box-shadow: var(--shadow-sm);">
+      <div style="font-size: 0.78rem; font-weight: 700; color: #7c3aed; text-transform: uppercase; letter-spacing: 0.05em;">Recovery Window</div>
+      <div style="font-size: 1.35rem; font-weight: 800; color: #7c3aed; margin: 0.45rem 0 0.25rem;">{{ policy.defaulter_deadline or 'Nov 15, 2026' }}</div>
+      <div style="font-size: 0.82rem; color: var(--text-muted);">Official student submission deadline</div>
+    </div>
+  </div>
+
+  <!-- Live Defaulter Data Table Card -->
+  <div class="card" style="overflow: hidden; box-shadow: var(--shadow-sm);">
+    <div style="padding: 1.25rem 1.5rem; background: #ffffff; border-bottom: 1px solid var(--neutral-200); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem;">
+      <div>
+        <h2 style="font-size: 1.2rem; font-weight: 800; color: var(--neutral-900);">
+          Evaluation Roster ({{ items|length }} records)
+        </h2>
+        <p style="font-size: 0.85rem; color: var(--text-muted); margin-top: 0.15rem;">
+          Policy: Min <strong>{{ policy.min_attendance_percent }}%</strong> &bull; Exemption Mode: <strong>{{ policy.exemption_mode.replace('_', ' ') }}</strong>
+        </p>
+      </div>
+    </div>
+
+    <div class="table-responsive">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th style="width: 80px; text-align: center;">Roll No</th>
+            <th style="min-width: 180px;">Student Name</th>
+            <th style="width: 135px;">Student ID</th>
+            <th style="width: 100px;">Class</th>
+            <th style="width: 100px;">Subject</th>
+            <th style="width: 140px; text-align: center;">Attended / Total</th>
+            <th style="width: 100px; text-align: center;">Exempted</th>
+            <th style="width: 170px;">Attendance %</th>
+            <th style="width: 135px; text-align: center;">Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for it in items %}
+          {% set s = it.student %}
+          {% set st = it.stats %}
+          <tr>
+            <td style="text-align: center;">
+              <span class="roll-tag">#{{ s.roll_number or '-' }}</span>
+            </td>
+            <td>
+              <div class="student-name-cell">{{ s.name }}</div>
+            </td>
+            <td>
+              <span class="id-pill">{{ s.student_id }}</span>
+            </td>
+            <td>
+              <span style="font-weight: 600; color: var(--neutral-700);">{{ it.class_name }}</span>
+            </td>
+            <td>
+              <span class="id-pill" style="font-weight: 700; color: var(--primary);">{{ it.subject.code }}</span>
+            </td>
+            <td style="text-align: center;">
+              <strong style="color: var(--neutral-900);">{{ st.attended }}</strong>
+              <span style="color: var(--neutral-500); font-size: 0.85rem;">/ {{ st.total }}</span>
+            </td>
+            <td style="text-align: center;">
+              {% if st.exemptions > 0 %}
+                <span style="color: var(--primary); font-weight: 800; font-size: 0.9rem;">+{{ st.exemptions }}</span>
+              {% else %}
+                <span style="color: var(--neutral-400); font-size: 0.85rem;">0</span>
+              {% endif %}
+            </td>
+            <td>
+              <div class="pct-bar-wrap">
+                <span class="pct-bar-num" style="color: {% if st.is_defaulter %}var(--danger){% elif st.is_at_risk %}var(--warning){% else %}var(--success){% endif %};">
+                  {{ st.effective_percentage }}%
+                </span>
+                <div class="pct-bar-track">
+                  <div class="pct-bar-fill {% if st.is_defaulter %}defaulter{% elif st.is_at_risk %}at-risk{% else %}satisfactory{% endif %}" style="width: {{ [st.effective_percentage, 100]|min }}%;"></div>
+                </div>
+              </div>
+            </td>
+            <td style="text-align: center;">
+              {% if st.is_defaulter %}
+                <span class="status-pill defaulter">✕ Defaulter</span>
+              {% elif st.is_at_risk %}
+                <span class="status-pill at-risk">⚠ At-Risk</span>
+              {% else %}
+                <span class="status-pill satisfactory">✓ Regular</span>
+              {% endif %}
+            </td>
+          </tr>
+          {% else %}
+          <tr>
+            <td colspan="9" style="text-align: center; padding: 3rem 1.5rem; color: var(--text-muted);">
+              <div style="font-size: 1.1rem; font-weight: 600; color: var(--neutral-700); margin-bottom: 0.35rem;">No records matched your criteria</div>
+              <p style="font-size: 0.88rem;">Try clearing the search query or changing the standing filter above.</p>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- Publish Snapshot Modal -->
+<div id="publishModal" class="no-print" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 1000; align-items: center; justify-content: center; padding: 1rem;">
+  <div class="card" style="max-width: 500px; width: 100%; padding: 2rem; box-shadow: var(--shadow-lg);">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.25rem;">
+      <h3 style="font-size: 1.25rem; font-weight: 700;">Publish &amp; Archive Defaulter Notice</h3>
+      <button type="button" onclick="closePublishModal()" style="background: none; border: none; font-size: 1.5rem; cursor: pointer; color: var(--neutral-400);">&times;</button>
+    </div>
+
+    <form method="POST" action="{{ url_for('hod.publish_defaulter_snapshot') }}">
+      <input type="hidden" name="class_id" value="{{ selected_class_id or '' }}">
+      <input type="hidden" name="subject_id" value="{{ selected_subject_id or '' }}">
+
+      <div class="form-group" style="margin-bottom: 1.25rem;">
+        <label for="title" style="display: block; font-weight: 600; font-size: 0.88rem; margin-bottom: 0.4rem;">Official Notice Title</label>
+        <input type="text" id="title" name="title" class="form-control" value="Official Defaulter Notice &bull; {{ policy.department }}" required style="width: 100%; padding: 0.7rem 0.9rem;">
+      </div>
+
+      <div class="form-group" style="margin-bottom: 1.25rem;">
+        <label for="notes" style="display: block; font-weight: 600; font-size: 0.88rem; margin-bottom: 0.4rem;">HOD Instructions / Notice Directives</label>
+        <textarea id="notes" name="notes" class="form-control" rows="3" placeholder="e.g. Students listed below must submit medical certificates or attend mandatory recovery sessions before the recovery deadline." style="width: 100%; padding: 0.7rem 0.9rem; font-size: 0.88rem;"></textarea>
+      </div>
+
+      <div style="background: #fef2f2; border: 1px solid #fecaca; padding: 0.85rem; border-radius: var(--radius-sm); margin-bottom: 1.5rem; font-size: 0.82rem; color: #991b1b;">
+        <strong>Snapshot Immutability Guarantee:</strong><br>
+        Publishing creates a permanent historical record. Future attendance updates or leave approvals will NOT erase students from this archived notice.
+      </div>
+
+      <div style="display: flex; justify-content: flex-end; gap: 0.75rem;">
+        <button type="button" class="btn btn-outline" onclick="closePublishModal()">Cancel</button>
+        <button type="submit" class="btn btn-primary" style="font-weight: 700;">Publish Notice</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+function openPublishModal() {
+  document.getElementById('publishModal').style.display = 'flex';
+}
+function closePublishModal() {
+  document.getElementById('publishModal').style.display = 'none';
+}
+</script>
+{% endblock %}

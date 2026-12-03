@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}Smart Attendance &bull; College Attendance Management{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  <style>
+    .role-badge {
+      display: inline-block;
+      padding: 0.2rem 0.55rem;
+      border-radius: 9999px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+    }
+    .role-hod { background: #fee2e2; color: #991b1b; border: 1px solid #fecaca; }
+    .role-teacher { background: #e0e7ff; color: #3730a3; border: 1px solid #c7d2fe; }
+    .role-student { background: #ecfdf5; color: #065f46; border: 1px solid #a7f3d0; }
+    
+    .user-pill {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      background: #1e293b;
+      padding: 0.35rem 0.75rem;
+      border-radius: 20px;
+      font-size: 0.85rem;
+      color: #e2e8f0;
+      border: 1px solid #334155;
+      text-decoration: none;
+    }
+    .user-pill:hover { background: #334155; }
+    .btn-logout {
+      background: transparent;
+      color: #94a3b8;
+      border: 1px solid #334155;
+      padding: 0.35rem 0.65rem;
+      border-radius: 6px;
+      font-size: 0.82rem;
+      text-decoration: none;
+      transition: all 0.15s;
+    }
+    .btn-logout:hover { background: #dc2626; color: #fff; border-color: #dc2626; }
+    
+    /* Print Styles */
+    @media print {
+      .navbar, .footer, .btn, .no-print, .flash-container { display: none !important; }
+      body { background: #fff !important; color: #000 !important; font-size: 11pt; }
+      .main-wrapper { max-width: 100% !important; margin: 0 !important; padding: 0 !important; }
+      .card { box-shadow: none !important; border: 1px solid #ccc !important; }
+      table { width: 100% !important; border-collapse: collapse !important; }
+      th, td { border: 1px solid #444 !important; padding: 6px !important; }
+    }
+  </style>
+  {% block extra_head %}{% endblock %}
+</head>
+<body>
+  <!-- Navigation Header -->
+  <header class="navbar">
+    <div class="nav-container">
+      <a href="{{ url_for('main.dashboard') }}" class="brand">
+        <div class="brand-icon">SA</div>
+        <div>
+          <div class="brand-title">Smart Attendance</div>
+          <div style="font-size: 0.72rem; color: #94a3b8;">College Attendance System</div>
+        </div>
+      </a>
+
+      <nav>
+        <ul class="nav-links">
+          {% if current_user %}
+            {% if current_user.role == "HOD" %}
+              <li><a href="{{ url_for('hod.dashboard') }}" class="nav-link {% if request.endpoint == 'hod.dashboard' %}active{% endif %}">Dashboard</a></li>
+              <li><a href="{{ url_for('hod.defaulter_list') }}" class="nav-link {% if request.endpoint in ('hod.defaulter_list', 'hod.list_snapshots', 'hod.view_snapshot') %}active{% endif %}">Defaulters</a></li>
+              <li><a href="{{ url_for('hod.list_applications') }}" class="nav-link {% if 'application' in (request.endpoint or '') %}active{% endif %}">Applications</a></li>
+              <li><a href="{{ url_for('hod.policy_settings') }}" class="nav-link {% if request.endpoint == 'hod.policy_settings' %}active{% endif %}">Policy</a></li>
+              <li><a href="{{ url_for('hod.manual_exemptions') }}" class="nav-link {% if request.endpoint == 'hod.manual_exemptions' %}active{% endif %}">Exemptions</a></li>
+              <li><a href="{{ url_for('hod.unified_audit') }}" class="nav-link {% if request.endpoint == 'hod.unified_audit' %}active{% endif %}">Audit History</a></li>
+            {% elif current_user.role == "TEACHER" %}
+              <li><a href="{{ url_for('teacher.dashboard') }}" class="nav-link {% if request.endpoint == 'teacher.dashboard' %}active{% endif %}">Teacher Dashboard</a></li>
+              <li><a href="{{ url_for('main.scanner') }}" class="nav-link {% if request.endpoint == 'main.scanner' %}active{% endif %}">QR Scanner</a></li>
+            {% elif current_user.role == "STUDENT" %}
+              <li><a href="{{ url_for('student.dashboard') }}" class="nav-link {% if request.endpoint == 'student.dashboard' %}active{% endif %}">My Attendance</a></li>
+              <li><a href="{{ url_for('student.recovery_calculator') }}" class="nav-link {% if request.endpoint == 'student.recovery_calculator' %}active{% endif %}">Recovery Calculator</a></li>
+              <li><a href="{{ url_for('student.applications') }}" class="nav-link {% if request.endpoint == 'student.applications' %}active{% endif %}">Leave Applications</a></li>
+              <li><a href="{{ url_for('student.qr_badge') }}" class="nav-link {% if request.endpoint == 'student.qr_badge' %}active{% endif %}">My QR Badge</a></li>
+            {% endif %}
+
+            <!-- User Profile, Role Switcher & Sign Out -->
+            <li style="display: flex; align-items: center; gap: 0.4rem; margin-left: 0.5rem;">
+              <span class="role-badge role-{{ current_user.role.lower() }}">{{ current_user.role }}</span>
+              <a href="{{ url_for('auth.profile') }}" class="user-pill" title="View Profile">
+                <span>{{ current_user.name.split(' ')[0] }}</span>
+              </a>
+
+              <!-- Portal Switch Dropdown / Quick Switch -->
+              <div style="position: relative; display: inline-block;">
+                <details style="cursor: pointer;">
+                  <summary style="list-style: none; padding: 0.35rem 0.6rem; background: #0f172a; border: 1px solid #334155; border-radius: 6px; font-size: 0.8rem; color: #38bdf8; font-weight: 600; display: flex; align-items: center; gap: 0.25rem;">
+                    ⇄ Switch ▾
+                  </summary>
+                  <div style="position: absolute; right: 0; top: 100%; margin-top: 0.35rem; width: 220px; background: #1e293b; border: 1px solid #475569; border-radius: 8px; box-shadow: 0 10px 25px rgba(0,0,0,0.5); padding: 0.5rem; z-index: 1000; display: flex; flex-direction: column; gap: 0.35rem;">
+                    <div style="font-size: 0.7rem; font-weight: 700; color: #94a3b8; text-transform: uppercase; padding: 0.2rem 0.4rem;">
+                      Switch Portal
+                    </div>
+                    <a href="{{ url_for('auth.switch_role', role='HOD') }}" style="display: block; padding: 0.4rem 0.6rem; border-radius: 4px; font-size: 0.82rem; color: #fecaca; text-decoration: none; font-weight: 600; background: rgba(239, 68, 68, 0.1);">
+                      🎓 HOD Portal (Dr. Sharma)
+                    </a>
+                    <a href="{{ url_for('auth.switch_role', role='TEACHER') }}" style="display: block; padding: 0.4rem 0.6rem; border-radius: 4px; font-size: 0.82rem; color: #c7d2fe; text-decoration: none; font-weight: 600; background: rgba(99, 102, 241, 0.1);">
+                      👨‍🏫 Teacher (Prof. Deshmukh)
+                    </a>
+                    <a href="{{ url_for('auth.switch_role', role='STUDENT') }}" style="display: block; padding: 0.4rem 0.6rem; border-radius: 4px; font-size: 0.82rem; color: #a7f3d0; text-decoration: none; font-weight: 600; background: rgba(16, 185, 129, 0.1);">
+                      👨‍🎓 Student (Sneha Kulkarni)
+                    </a>
+                    <div style="border-top: 1px solid #334155; margin-top: 0.25rem; padding-top: 0.25rem;">
+                      <a href="{{ url_for('auth.login', switch=1) }}" style="display: block; padding: 0.35rem 0.6rem; font-size: 0.78rem; color: #94a3b8; text-decoration: none;">
+                        🔑 Sign In as Another User...
+                      </a>
+                    </div>
+                  </div>
+                </details>
+              </div>
+
+              <a href="{{ url_for('auth.logout') }}" class="btn-logout" title="Sign Out">Sign Out</a>
+            </li>
+          {% else %}
+            <li><a href="{{ url_for('main.scanner') }}" class="nav-link {% if request.endpoint == 'main.scanner' %}active{% endif %}">QR Scanner</a></li>
+            <li><a href="{{ url_for('auth.login') }}" class="nav-link {% if request.endpoint == 'auth.login' %}active{% endif %}" style="font-weight: 700; color: #38bdf8;">Sign In</a></li>
+          {% endif %}
+
+          <!-- LCD Hardware Indicator -->
+          <li>
+            <a href="{{ url_for('main.settings') }}" class="nav-hardware-pill {% if lcd_service and lcd_service.is_connected %}online{% else %}offline{% endif %}" title="Hardware Diagnostics (COM9)">
+              <span class="status-dot {% if lcd_service and lcd_service.is_connected %}green{% else %}red{% endif %}"></span>
+              LCD: {% if lcd_service and lcd_service.is_connected %}{{ lcd_service.port }}{% else %}Off{% endif %}
+            </a>
+          </li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <!-- Main Container -->
+  <main class="main-wrapper">
+    <!-- Flash Messages -->
+    <div class="flash-container no-print">
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+          {% for category, message in messages %}
+            <div class="alert alert-{{ category }}">
+              <span>{{ message }}</span>
+            </div>
+          {% endfor %}
+        {% endif %}
+      {% endwith %}
+    </div>
+
+    {% block content %}{% endblock %}
+  </main>
+
+  <!-- Footer -->
+  <footer class="footer no-print">
+    <p>Smart Attendance System &bull; College Attendance Management &bull; Arduino Uno 16&times;2 I&sup2;C LCD</p>
+  </footer>
+
+  {% block extra_scripts %}{% endblock %}
+</body>
+</html>

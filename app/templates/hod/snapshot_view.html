@@ -1,0 +1,135 @@
+{% extends "base.html" %}
+
+{% block title %}{{ snapshot.title }} &bull; Smart Attendance{% endblock %}
+
+{% block content %}
+<div class="dashboard-container">
+  <!-- Breadcrumb & Print Controls -->
+  <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem; flex-wrap: wrap; gap: 1rem;">
+    <div style="font-size: 0.88rem; color: var(--text-muted);">
+      <a href="{{ url_for('hod.list_snapshots') }}" style="color: var(--primary); text-decoration: none;">&larr; Notices Archive</a>
+      <span> / </span>
+      <span>Notice #{{ snapshot.id }}</span>
+    </div>
+
+    <div style="display: flex; gap: 0.5rem;" class="no-print">
+      <a href="{{ url_for('hod.export_snapshot_csv', snapshot_id=snapshot.id) }}" class="btn btn-outline" style="font-weight: 600;">
+        Export CSV
+      </a>
+      <button type="button" onclick="window.print()" class="btn btn-primary" style="font-weight: 700;">
+        Print Official Notice
+      </button>
+    </div>
+  </div>
+
+  <!-- Official Notice Header Card -->
+  <div class="card" style="padding: 2rem; margin-bottom: 1.5rem; border-top: 4px solid var(--danger);">
+    <div style="text-align: center; border-bottom: 2px solid var(--neutral-200); padding-bottom: 1.25rem; margin-bottom: 1.5rem;">
+      <h2 style="font-size: 1.1rem; font-weight: 700; color: var(--neutral-600); text-transform: uppercase; letter-spacing: 0.05em;">
+        DEPARTMENT OF {{ snapshot.department }}
+      </h2>
+      <h1 style="font-size: 1.6rem; font-weight: 900; color: var(--neutral-900); margin: 0.35rem 0;">
+        {{ snapshot.title }}
+      </h1>
+      <div style="font-size: 0.88rem; color: var(--text-muted);">
+        Notice Ref: <strong>NOT-{{ snapshot.id }}</strong> &bull;
+        Published: <strong>{{ snapshot.published_at.strftime('%B %d, %Y at %I:%M %p') }}</strong> &bull;
+        Issued by: <strong>{{ snapshot.publisher.name if snapshot.publisher else 'HOD Office' }}</strong>
+      </div>
+    </div>
+
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem; margin-bottom: 1.5rem; font-size: 0.9rem;">
+      <div style="background: var(--neutral-50); padding: 0.75rem 1rem; border-radius: var(--radius-sm);">
+        <span style="color: var(--text-muted); font-size: 0.78rem; text-transform: uppercase;">Class Scope</span>
+        <div style="font-weight: 700; margin-top: 0.2rem;">{{ snapshot.academic_class.name if snapshot.academic_class else 'All Department Classes' }}</div>
+      </div>
+      <div style="background: var(--neutral-50); padding: 0.75rem 1rem; border-radius: var(--radius-sm);">
+        <span style="color: var(--text-muted); font-size: 0.78rem; text-transform: uppercase;">Subject Scope</span>
+        <div style="font-weight: 700; margin-top: 0.2rem;">{{ snapshot.subject.code ~ ' - ' ~ snapshot.subject.name if snapshot.subject else 'All Department Subjects' }}</div>
+      </div>
+      <div style="background: var(--neutral-50); padding: 0.75rem 1rem; border-radius: var(--radius-sm);">
+        <span style="color: var(--text-muted); font-size: 0.78rem; text-transform: uppercase;">Policy Criteria</span>
+        <div style="font-weight: 700; margin-top: 0.2rem;">{{ snapshot.policy_summary }}</div>
+      </div>
+      <div style="background: #fee2e2; padding: 0.75rem 1rem; border-radius: var(--radius-sm); border: 1px solid #fecaca;">
+        <span style="color: #991b1b; font-size: 0.78rem; text-transform: uppercase; font-weight: 700;">Total Defaulters</span>
+        <div style="font-weight: 800; font-size: 1.2rem; color: #991b1b; margin-top: 0.1rem;">{{ snapshot.defaulter_count }} Students</div>
+      </div>
+    </div>
+
+    {% if snapshot.notes %}
+    <div style="background: var(--neutral-50); padding: 1rem; border-radius: var(--radius-sm); border-left: 3px solid var(--primary); font-size: 0.9rem; margin-bottom: 1.5rem;">
+      <strong>Notice Instructions / Directives:</strong>
+      <p style="margin-top: 0.25rem; color: var(--neutral-700);">{{ snapshot.notes }}</p>
+    </div>
+    {% endif %}
+
+    <!-- Frozen Snapshot Table -->
+    <div class="table-responsive">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th style="width: 80px; text-align: center;">Roll No</th>
+            <th style="min-width: 190px;">Student Name</th>
+            <th style="width: 140px;">Student ID</th>
+            <th style="width: 110px;">Class</th>
+            <th style="width: 110px;">Subject</th>
+            <th style="width: 140px; text-align: center;">Attended / Total</th>
+            <th style="width: 170px;">Attendance %</th>
+            <th style="width: 140px; text-align: center;">Standing</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for it in items %}
+          <tr>
+            <td style="text-align: center;">
+              <span class="roll-tag">#{{ it.roll_number or '-' }}</span>
+            </td>
+            <td>
+              <div class="student-name-cell">{{ it.student_name }}</div>
+            </td>
+            <td>
+              <span class="id-pill">{{ it.student_id }}</span>
+            </td>
+            <td>
+              <span style="font-weight: 600; color: var(--neutral-800);">{{ it.class_name }}</span>
+            </td>
+            <td>
+              <span class="id-pill" style="font-weight: 700;">{{ it.subject_code or 'Overall' }}</span>
+            </td>
+            <td style="text-align: center;">
+              <strong style="color: var(--neutral-900);">{{ it.attended_lectures }}</strong>
+              <span style="color: var(--neutral-500); font-size: 0.85rem;">/ {{ it.total_lectures }}</span>
+            </td>
+            <td>
+              <div class="pct-bar-wrap">
+                <span class="pct-bar-num" style="color: {% if it.is_defaulter %}var(--danger){% elif it.is_at_risk %}var(--warning){% else %}var(--success){% endif %};">
+                  {{ it.attendance_percentage }}%
+                </span>
+                <div class="pct-bar-track">
+                  <div class="pct-bar-fill {% if it.is_defaulter %}defaulter{% elif it.is_at_risk %}at-risk{% else %}satisfactory{% endif %}" style="width: {{ [it.attendance_percentage, 100]|min }}%;"></div>
+                </div>
+              </div>
+            </td>
+            <td style="text-align: center;">
+              {% if it.is_defaulter %}
+                <span class="status-pill defaulter">✕ Defaulter</span>
+              {% elif it.is_at_risk %}
+                <span class="status-pill at-risk">⚠ At-Risk</span>
+              {% else %}
+                <span class="status-pill satisfactory">✓ Regular</span>
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    <div style="margin-top: 2rem; padding-top: 1.5rem; border-top: 1px solid var(--neutral-200); font-size: 0.8rem; color: var(--text-muted); display: flex; justify-content: space-between;">
+      <div>Notice snapshot record &bull; Smart Attendance System</div>
+      <div>Authorized Signature: _______________________</div>
+    </div>
+  </div>
+</div>
+{% endblock %}

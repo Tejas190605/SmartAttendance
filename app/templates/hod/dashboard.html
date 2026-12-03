@@ -1,0 +1,213 @@
+{% extends "base.html" %}
+
+{% block title %}HOD Dashboard &bull; Smart Attendance{% endblock %}
+
+{% block content %}
+<div class="dashboard-container">
+  <!-- Top Header with Actions -->
+  <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 2rem; flex-wrap: wrap; gap: 1.25rem;">
+    <div>
+      <div style="display: flex; align-items: center; gap: 0.6rem; margin-bottom: 0.35rem;">
+        <span class="role-badge role-hod" style="font-size: 0.75rem; padding: 0.25rem 0.65rem;">HOD Portal &bull; Department Attendance Overview</span>
+        <span style="font-size: 0.9rem; color: var(--text-muted); font-weight: 500;">Department of {{ user.department }}</span>
+      </div>
+      <h1 style="font-size: 1.85rem; font-weight: 800; color: var(--neutral-900); letter-spacing: -0.02em;">
+        Attendance &amp; Academic Governance
+      </h1>
+      <p style="color: var(--text-muted); font-size: 0.95rem; margin-top: 0.25rem;">
+        Real-time departmental attendance monitoring, defaulter compliance, and student certificate review.
+      </p>
+    </div>
+    
+    <div style="display: flex; gap: 0.75rem; flex-wrap: wrap;">
+      <a href="{{ url_for('hod.list_applications') }}" class="btn btn-outline" style="font-weight: 600;">
+        Pending Applications {% if pending_apps > 0 %}<span class="badge badge-warning" style="margin-left: 0.35rem;">{{ pending_apps }}</span>{% endif %}
+      </a>
+      <a href="{{ url_for('hod.defaulter_list') }}" class="btn btn-primary" style="font-weight: 700;">
+        Open Defaulter List &rarr;
+      </a>
+    </div>
+  </div>
+
+  <!-- 4 Essential HOD Summary KPI Cards -->
+  <div class="hod-summary-grid">
+    <!-- Card 1: Total Enrolled Students -->
+    <div class="hod-summary-card hod-card-blue">
+      <div>
+        <div style="font-size: 0.82rem; font-weight: 700; color: var(--primary); text-transform: uppercase; letter-spacing: 0.05em;">
+          Total Enrolled Students
+        </div>
+        <div style="font-size: 2.25rem; font-weight: 900; color: var(--neutral-900); margin: 0.4rem 0 0.25rem; line-height: 1;">
+          {{ total_students }}
+        </div>
+        <div style="font-size: 0.88rem; color: var(--neutral-600); line-height: 1.4;">
+          Active students enrolled across {{ total_classes }} academic classes.
+        </div>
+      </div>
+      <div style="margin-top: 1rem; padding-top: 0.75rem; border-top: 1px solid var(--neutral-100); font-size: 0.82rem; color: var(--text-muted);">
+        Class BE-CS-A (Division A)
+      </div>
+    </div>
+
+    <!-- Card 2: Active Teachers & Courses -->
+    <div class="hod-summary-card hod-card-purple">
+      <div>
+        <div style="font-size: 0.82rem; font-weight: 700; color: #7c3aed; text-transform: uppercase; letter-spacing: 0.05em;">
+          Faculty &amp; Active Courses
+        </div>
+        <div style="font-size: 2.25rem; font-weight: 900; color: var(--neutral-900); margin: 0.4rem 0 0.25rem; line-height: 1;">
+          {{ total_teachers }} <span style="font-size: 1.25rem; font-weight: 600; color: var(--neutral-400);">/</span> {{ total_subjects }}
+        </div>
+        <div style="font-size: 0.88rem; color: var(--neutral-600); line-height: 1.4;">
+          Active teachers and curriculum courses conducted this semester.
+        </div>
+      </div>
+      <div style="margin-top: 1rem; padding-top: 0.75rem; border-top: 1px solid var(--neutral-100); font-size: 0.82rem; color: var(--text-muted);">
+        CS301, CS302, CS303, CS304
+      </div>
+    </div>
+
+    <!-- Card 3: Students Below Threshold -->
+    <div class="hod-summary-card hod-card-red">
+      <div>
+        <div style="display: flex; justify-content: space-between; align-items: center;">
+          <div style="font-size: 0.82rem; font-weight: 700; color: var(--danger); text-transform: uppercase; letter-spacing: 0.05em;">
+            Students Below 75%
+          </div>
+          <span class="status-pill defaulter" style="font-size: 0.7rem; padding: 0.15rem 0.5rem;">Action Required</span>
+        </div>
+        <div style="font-size: 2.25rem; font-weight: 900; color: var(--danger); margin: 0.4rem 0 0.25rem; line-height: 1;">
+          {{ defaulters_count }}
+        </div>
+        <div style="font-size: 0.88rem; color: var(--neutral-600); line-height: 1.4;">
+          Students currently below the required {{ policy.min_attendance_percent }}% institutional minimum.
+        </div>
+      </div>
+      <div style="margin-top: 1rem; padding-top: 0.75rem; border-top: 1px solid var(--neutral-100);">
+        <a href="{{ url_for('hod.defaulter_list') }}" style="color: var(--danger); font-size: 0.86rem; font-weight: 700; text-decoration: none;">
+          View Defaulter Roster &rarr;
+        </a>
+      </div>
+    </div>
+
+    <!-- Card 4: Applications Awaiting Review -->
+    <div class="hod-summary-card hod-card-amber">
+      <div>
+        <div style="display: flex; justify-content: space-between; align-items: center;">
+          <div style="font-size: 0.82rem; font-weight: 700; color: var(--warning); text-transform: uppercase; letter-spacing: 0.05em;">
+            Applications for Review
+          </div>
+          {% if pending_apps > 0 %}
+          <span class="status-pill at-risk" style="font-size: 0.7rem; padding: 0.15rem 0.5rem;">Pending</span>
+          {% endif %}
+        </div>
+        <div style="font-size: 2.25rem; font-weight: 900; color: var(--warning); margin: 0.4rem 0 0.25rem; line-height: 1;">
+          {{ pending_apps }}
+        </div>
+        <div style="font-size: 0.88rem; color: var(--neutral-600); line-height: 1.4;">
+          Medical certificates and official duty leave applications awaiting your decision.
+        </div>
+      </div>
+      <div style="margin-top: 1rem; padding-top: 0.75rem; border-top: 1px solid var(--neutral-100);">
+        <a href="{{ url_for('hod.list_applications') }}" style="color: var(--warning); font-size: 0.86rem; font-weight: 700; text-decoration: none;">
+          Review Certificates &rarr;
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Plain-Language Policy & Recovery Deadline Card -->
+  <div class="card" style="padding: 1.75rem; margin-bottom: 2rem; background: #ffffff; border-left: 5px solid var(--primary); box-shadow: var(--shadow-sm);">
+    <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 1.25rem;">
+      <div style="max-width: 850px;">
+        <h2 style="font-size: 1.2rem; font-weight: 800; color: var(--neutral-900); display: flex; align-items: center; gap: 0.5rem;">
+          <span>📋</span> Institutional Policy &amp; Attendance Recovery Window
+        </h2>
+        <div style="margin-top: 0.6rem; font-size: 0.95rem; color: var(--neutral-700); line-height: 1.6;">
+          <p style="margin-bottom: 0.5rem;">
+            College regulations require every student to maintain at least <strong>{{ policy.min_attendance_percent }}% attendance</strong> in each subject to be eligible for final examinations. Students between <strong>{{ policy.min_attendance_percent }}% and {{ policy.at_risk_threshold_percent }}%</strong> are placed on at-risk academic review.
+          </p>
+          <p style="margin-bottom: 0;">
+            Students currently below the threshold have until <strong>{{ policy.defaulter_deadline or 'November 15, 2026' }}</strong> to attend make-up lectures or submit certified medical leave applications before final exam debarment notices are issued.
+          </p>
+        </div>
+      </div>
+      <div>
+        <a href="{{ url_for('hod.policy_settings') }}" class="btn btn-outline" style="font-weight: 600; font-size: 0.88rem;">
+          Edit Policy &amp; Deadlines
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Recently Published Defaulter Notices Section -->
+  <div class="card" style="overflow: hidden; box-shadow: var(--shadow-sm);">
+    <div style="padding: 1.25rem 1.5rem; background: #ffffff; border-bottom: 1px solid var(--neutral-200); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem;">
+      <div>
+        <h2 style="font-size: 1.15rem; font-weight: 800; color: var(--neutral-900);">
+          Recent Official Defaulter Notices
+        </h2>
+        <p style="font-size: 0.85rem; color: var(--text-muted); margin-top: 0.15rem;">
+          Formal snapshots published on the departmental notice board.
+        </p>
+      </div>
+      <a href="{{ url_for('hod.list_snapshots') }}" style="color: var(--primary); font-size: 0.9rem; font-weight: 700; text-decoration: none;">
+        Open Full Archive ({{ recent_snapshots|length }}) &rarr;
+      </a>
+    </div>
+
+    <div class="table-responsive">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th style="width: 180px;">Published Date</th>
+            <th>Notice Title</th>
+            <th style="width: 160px;">Scope</th>
+            <th style="width: 140px; text-align: center;">Students Evaluated</th>
+            <th style="width: 150px; text-align: center;">Defaulter Count</th>
+            <th style="width: 130px; text-align: right;">Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for snap in recent_snapshots %}
+          <tr>
+            <td>
+              <strong style="color: var(--neutral-900);">{{ snap.published_at.strftime('%b %d, %Y') }}</strong>
+              <div style="font-size: 0.8rem; color: var(--text-muted);">{{ snap.published_at.strftime('%I:%M %p') }}</div>
+            </td>
+            <td>
+              <strong style="color: var(--neutral-900); font-size: 0.95rem;">{{ snap.title }}</strong>
+              <div style="font-size: 0.82rem; color: var(--neutral-500); margin-top: 0.15rem;">{{ snap.notes or 'Official Department Notice' }}</div>
+            </td>
+            <td>
+              <span style="font-weight: 600; color: var(--neutral-800);">
+                {{ snap.academic_class.name if snap.academic_class else 'Department Wide' }}
+              </span>
+            </td>
+            <td style="text-align: center;">
+              <strong>{{ snap.total_students }}</strong> students
+            </td>
+            <td style="text-align: center;">
+              <span class="status-pill defaulter" style="font-size: 0.8rem;">
+                ✕ {{ snap.defaulter_count }} Defaulters
+              </span>
+            </td>
+            <td style="text-align: right;">
+              <a href="{{ url_for('hod.view_snapshot', snapshot_id=snap.id) }}" class="btn btn-outline btn-sm">
+                View Notice
+              </a>
+            </td>
+          </tr>
+          {% else %}
+          <tr>
+            <td colspan="6" style="text-align: center; padding: 2.5rem; color: var(--text-muted);">
+              No published notices on record yet. You can generate and archive a new notice from the <a href="{{ url_for('hod.defaulter_list') }}">Live Defaulters</a> page.
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

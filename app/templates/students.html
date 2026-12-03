@@ -1,0 +1,136 @@
+{% extends "base.html" %}
+
+{% block title %}Students &bull; Smart Attendance{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Student Management</h1>
+    <p class="page-subtitle">Register new students and generate cryptographic QR badges</p>
+  </div>
+</div>
+
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 1.5rem; align-items: start;">
+  <!-- Register Student Form -->
+  <div class="card">
+    <div class="card-header">
+      <h2 class="card-title">Register New Student</h2>
+    </div>
+    <div class="card-body">
+      <form method="POST" action="{{ url_for('main.students') }}">
+        <div class="form-group">
+          <label for="student_id" class="form-label">Student ID *</label>
+          <input
+            type="text"
+            id="student_id"
+            name="student_id"
+            class="form-control"
+            placeholder="e.g. STU-101"
+            required
+            autocomplete="off"
+          >
+          <div class="form-hint">Unique alphanumeric identifier (e.g. Roll No or College ID).</div>
+        </div>
+
+        <div class="form-group">
+          <label for="name" class="form-label">Full Name *</label>
+          <input
+            type="text"
+            id="name"
+            name="name"
+            class="form-control"
+            placeholder="e.g. Alex Johnson"
+            required
+          >
+        </div>
+
+        <div class="form-group">
+          <label for="department" class="form-label">Department / Class</label>
+          <input
+            type="text"
+            id="department"
+            name="department"
+            class="form-control"
+            placeholder="e.g. Computer Science, Year 3"
+          >
+        </div>
+
+        <button type="submit" class="btn btn-primary btn-block">
+          Register Student &amp; Generate QR
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Students Directory List -->
+  <div class="card" style="grid-column: span 2;">
+    <div class="card-header">
+      <h2 class="card-title">Registered Students ({{ students|length }})</h2>
+      <!-- Search Form -->
+      <form method="GET" action="{{ url_for('main.students') }}" style="display: flex; gap: 0.5rem;">
+        <input
+          type="text"
+          name="q"
+          class="form-control"
+          placeholder="Search name or ID..."
+          value="{{ search_q }}"
+          style="max-width: 200px; padding: 0.35rem 0.6rem; font-size: 0.85rem;"
+        >
+        <button type="submit" class="btn btn-secondary btn-sm">Search</button>
+        {% if search_q %}
+          <a href="{{ url_for('main.students') }}" class="btn btn-secondary btn-sm">Clear</a>
+        {% endif %}
+      </form>
+    </div>
+
+    <div class="table-responsive">
+      <table class="table">
+        <thead>
+          <tr>
+            <th>Student ID</th>
+            <th>Name</th>
+            <th>Department</th>
+            <th>Registered</th>
+            <th style="text-align: right;">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% if students %}
+            {% for s in students %}
+              <tr>
+                <td><code>{{ s.student_id }}</code></td>
+                <td><strong>{{ s.name }}</strong></td>
+                <td>{{ s.department or "—" }}</td>
+                <td><small class="text-muted">{{ s.created_at.strftime('%Y-%m-%d') }}</small></td>
+                <td style="text-align: right; white-space: nowrap;">
+                  <a href="{{ url_for('main.student_qr', student_id=s.student_id) }}" class="btn btn-primary btn-sm">
+                    View QR Badge
+                  </a>
+                  <form
+                    method="POST"
+                    action="{{ url_for('main.delete_student', student_id=s.student_id) }}"
+                    style="display: inline-block; margin-left: 0.3rem;"
+                    onsubmit="return confirm('Are you sure you want to delete {{ s.name }}? This will also remove their attendance logs.');"
+                  >
+                    <button type="submit" class="btn btn-danger btn-sm" title="Delete Student">&times;</button>
+                  </form>
+                </td>
+              </tr>
+            {% endfor %}
+          {% else %}
+            <tr>
+              <td colspan="5" style="text-align: center; padding: 2.5rem; color: var(--text-muted);">
+                {% if search_q %}
+                  No students matched your search query "{{ search_q }}".
+                {% else %}
+                  No students registered yet. Fill out the form on the left to add your first student.
+                {% endif %}
+              </td>
+            </tr>
+          {% endif %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

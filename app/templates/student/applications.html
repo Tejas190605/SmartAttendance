@@ -1,0 +1,122 @@
+{% extends "base.html" %}
+
+{% block title %}Medical &amp; Leave Applications &bull; Student Portal{% endblock %}
+
+{% block content %}
+<div class="dashboard-container">
+  <div style="margin-bottom: 1.5rem;">
+    <div style="font-size: 0.88rem; color: var(--text-muted); margin-bottom: 0.25rem;">
+      <a href="{{ url_for('student.dashboard') }}" style="color: var(--primary); text-decoration: none;">&larr; Student Dashboard</a>
+      <span> / </span>
+      <span>Leave Applications</span>
+    </div>
+    <h1 style="font-size: 1.6rem; font-weight: 800; color: var(--neutral-900);">Medical Certificates &amp; Official Leave</h1>
+    <p style="color: var(--text-muted); font-size: 0.9rem;">
+      Submit medical records, university sports duty, or emergency leave applications for official HOD review and attendance exemption credit.
+    </p>
+  </div>
+
+  <div style="display: grid; grid-template-columns: 1fr 1.6fr; gap: 1.5rem; align-items: start;">
+    <!-- Application Submission Form -->
+    <div class="card" style="padding: 1.75rem;">
+      <h2 style="font-size: 1.2rem; font-weight: 700; margin-bottom: 1.25rem; color: var(--neutral-900);">New Leave Application</h2>
+
+      <form method="POST" action="{{ url_for('student.applications') }}" enctype="multipart/form-data">
+        <div class="form-group" style="margin-bottom: 1rem;">
+          <label for="category" style="display: block; font-weight: 600; font-size: 0.85rem; margin-bottom: 0.35rem;">Application Category</label>
+          <select id="category" name="category" class="form-control" required style="width: 100%; padding: 0.65rem 0.85rem;">
+            <option value="MEDICAL">Medical Leave / Hospitalization</option>
+            <option value="ACADEMIC_DUTY">Official Academic Duty / Competition</option>
+            <option value="SPORTS_CULTURAL">Sports / Cultural University Representation</option>
+            <option value="PERSONAL">Personal Emergency</option>
+          </select>
+        </div>
+
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin-bottom: 1rem;">
+          <div>
+            <label for="start_date" style="display: block; font-weight: 600; font-size: 0.85rem; margin-bottom: 0.35rem;">Start Date</label>
+            <input type="date" id="start_date" name="start_date" class="form-control" required style="width: 100%; padding: 0.65rem 0.85rem;">
+          </div>
+          <div>
+            <label for="end_date" style="display: block; font-weight: 600; font-size: 0.85rem; margin-bottom: 0.35rem;">End Date</label>
+            <input type="date" id="end_date" name="end_date" class="form-control" required style="width: 100%; padding: 0.65rem 0.85rem;">
+          </div>
+        </div>
+
+        <div class="form-group" style="margin-bottom: 1rem;">
+          <label for="reason" style="display: block; font-weight: 600; font-size: 0.85rem; margin-bottom: 0.35rem;">Explanation &amp; Diagnosis Details</label>
+          <textarea id="reason" name="reason" class="form-control" rows="3" required placeholder="Describe the medical condition or official duty..." style="width: 100%; padding: 0.65rem 0.85rem; font-size: 0.88rem;"></textarea>
+        </div>
+
+        <div class="form-group" style="margin-bottom: 1.5rem;">
+          <label for="attachment" style="display: block; font-weight: 600; font-size: 0.85rem; margin-bottom: 0.35rem;">Supporting Document (PDF, PNG, JPG &bull; Max 5 MB)</label>
+          <input type="file" id="attachment" name="attachment" accept=".pdf,.png,.jpg,.jpeg" class="form-control" style="width: 100%; padding: 0.5rem 0.75rem;">
+          <span style="font-size: 0.78rem; color: var(--text-muted); display: block; margin-top: 0.25rem;">
+            Uploaded files are securely verified by signature and stored outside public web directories.
+          </span>
+        </div>
+
+        <button type="submit" class="btn btn-primary" style="width: 100%; padding: 0.75rem; font-weight: 700;">
+          Submit Application for HOD Review
+        </button>
+      </form>
+    </div>
+
+    <!-- Application Status List -->
+    <div class="card">
+      <div style="padding: 1.25rem 1.5rem; border-bottom: 1px solid var(--surface-border);">
+        <h2 style="font-size: 1.15rem; font-weight: 700; color: var(--neutral-900);">My Application History</h2>
+      </div>
+
+      <div style="overflow-x: auto;">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Ref No</th>
+              <th>Category</th>
+              <th>Dates</th>
+              <th>Status</th>
+              <th>Document</th>
+              <th>HOD Remarks</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for app in applications %}
+            <tr>
+              <td><code>{{ app.reference_no }}</code></td>
+              <td>{{ app.category.replace('_', ' ') }}</td>
+              <td style="font-size: 0.82rem;">{{ app.start_date }} &rarr; {{ app.end_date }}</td>
+              <td>
+                {% if app.status == 'PENDING' %}
+                  <span class="role-badge" style="background: #fef3c7; color: #92400e;">PENDING</span>
+                {% elif app.status == 'APPROVED' %}
+                  <span class="role-badge role-student">APPROVED</span>
+                {% else %}
+                  <span class="role-badge role-hod">REJECTED</span>
+                {% endif %}
+              </td>
+              <td>
+                {% if app.attachment_filename %}
+                  <a href="{{ url_for('student.download_document', app_id=app.id) }}" class="btn btn-outline btn-sm" style="font-size: 0.78rem;">Download</a>
+                {% else %}
+                  <span style="color: var(--text-muted); font-size: 0.78rem;">None</span>
+                {% endif %}
+              </td>
+              <td style="font-size: 0.82rem; color: var(--neutral-700); max-width: 150px;">
+                {{ app.review_remarks or '-' }}
+              </td>
+            </tr>
+            {% else %}
+            <tr>
+              <td colspan="6" style="text-align: center; padding: 2rem; color: var(--text-muted);">
+                You have not submitted any medical or leave applications.
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

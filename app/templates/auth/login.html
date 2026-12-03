@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+
+{% block title %}Sign In &bull; Smart Attendance{% endblock %}
+
+{% block content %}
+<div style="max-width: 440px; margin: 2.5rem auto; padding: 0 1rem;">
+  <div class="card" style="padding: 2.25rem 2rem; box-shadow: var(--shadow-lg);">
+    <div style="text-align: center; margin-bottom: 2rem;">
+      <div class="brand-icon" style="width: 54px; height: 54px; font-size: 1.5rem; margin: 0 auto 1rem; border-radius: 14px;">SA</div>
+      <h1 style="font-size: 1.5rem; font-weight: 800; color: var(--neutral-900);">College Attendance Portal</h1>
+      <p style="color: var(--text-muted); font-size: 0.9rem; margin-top: 0.35rem;">Sign in to access your Teacher, HOD, or Student portal</p>
+    </div>
+
+    {% if not hod_exists %}
+    <div class="alert alert-warning" style="margin-bottom: 1.5rem; font-size: 0.85rem;">
+      <strong>Initial System Setup:</strong><br>
+      No Head of Department (HOD) account exists yet. Run the secure terminal bootstrap command:
+      <pre style="background: rgba(0,0,0,0.06); padding: 6px; border-radius: 4px; margin-top: 4px; font-size: 0.8rem;">python scripts/init_hod.py</pre>
+    </div>
+    {% endif %}
+
+    {% if current_user %}
+    <div style="background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 8px; padding: 0.75rem 1rem; margin-bottom: 1.25rem; font-size: 0.85rem; color: #166534;">
+      <strong>Active Account:</strong> {{ current_user.name }} ({{ current_user.role }})<br>
+      <span style="font-size: 0.8rem; color: #15803d;">Sign in below with different credentials to switch accounts.</span>
+    </div>
+    {% endif %}
+
+    <form method="POST" action="{{ url_for('auth.login', next=request.args.get('next')) }}">
+      <div class="form-group" style="margin-bottom: 1.25rem;">
+        <label for="username" style="display: block; font-weight: 600; font-size: 0.88rem; margin-bottom: 0.4rem; color: var(--neutral-700);">Username, Student ID or Email</label>
+        <input type="text" id="username" name="username" class="form-control" placeholder="e.g. hod_cs, demo_prof_deshmukh, DEMO-STU-010, or STU-101" required autofocus style="width: 100%; padding: 0.75rem 1rem; font-size: 0.95rem;">
+      </div>
+
+      <div class="form-group" style="margin-bottom: 1.25rem;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.4rem;">
+          <label for="password" style="font-weight: 600; font-size: 0.88rem; color: var(--neutral-700);">Password</label>
+        </div>
+        <input type="password" id="password" name="password" class="form-control" placeholder="Enter your password" required style="width: 100%; padding: 0.75rem 1rem; font-size: 0.95rem;">
+      </div>
+
+      <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 1.5rem; font-size: 0.85rem;">
+        <label style="display: flex; align-items: center; gap: 0.45rem; cursor: pointer; color: var(--neutral-600);">
+          <input type="checkbox" name="remember" value="1"> Remember me on this device
+        </label>
+      </div>
+
+      <button type="submit" class="btn btn-primary" style="width: 100%; padding: 0.8rem; font-size: 1rem; font-weight: 700; border-radius: var(--radius-md);">
+        Sign In to Portal
+      </button>
+    </form>
+
+    <div style="margin-top: 1.75rem; padding-top: 1.25rem; border-top: 1px solid var(--neutral-200);">
+      <details style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 0.75rem 1rem; font-size: 0.84rem; color: #334155;">
+        <summary style="font-weight: 700; cursor: pointer; color: var(--primary-color); outline: none;">
+          🔑 Quick Demo Accounts &amp; Passwords
+        </summary>
+        <div style="margin-top: 0.75rem; line-height: 1.6;">
+          <div style="margin-bottom: 0.5rem; padding-bottom: 0.5rem; border-bottom: 1px dashed #cbd5e1;">
+            <strong style="color: #0f172a;">HOD Portal:</strong><br>
+            User: <code style="background: #e2e8f0; padding: 2px 5px; border-radius: 4px;">hod_cs</code> &bull; Password: <code style="background: #e2e8f0; padding: 2px 5px; border-radius: 4px;">HodPass123!</code>
+          </div>
+          <div style="margin-bottom: 0.5rem; padding-bottom: 0.5rem; border-bottom: 1px dashed #cbd5e1;">
+            <strong style="color: #0f172a;">Teacher Portal (CS301):</strong><br>
+            User: <code style="background: #e2e8f0; padding: 2px 5px; border-radius: 4px;">demo_prof_deshmukh</code> &bull; Password: <code style="background: #e2e8f0; padding: 2px 5px; border-radius: 4px;">TeacherPass123!</code>
+          </div>
+          <div>
+            <strong style="color: #0f172a;">Student Portal:</strong><br>
+            Student ID: <code style="background: #e2e8f0; padding: 2px 5px; border-radius: 4px;">DEMO-STU-010</code> or <code style="background: #e2e8f0; padding: 2px 5px; border-radius: 4px;">STU-101</code><br>
+            Password: <code style="background: #e2e8f0; padding: 2px 5px; border-radius: 4px;">StudentPass123!</code>
+          </div>
+        </div>
+      </details>
+    </div>
+  </div>
+</div>
+{% endblock %}

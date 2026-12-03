@@ -1,0 +1,159 @@
+{% extends "base.html" %}
+
+{% block title %}System Audit Trail &bull; HOD &bull; Smart Attendance{% endblock %}
+
+{% block content %}
+<div class="dashboard-container">
+  <div style="margin-bottom: 1.5rem;">
+    <div style="font-size: 0.88rem; color: var(--text-muted); margin-bottom: 0.25rem;">
+      <a href="{{ url_for('hod.dashboard') }}" style="color: var(--primary); text-decoration: none;">&larr; HOD Dashboard</a>
+      <span> / </span>
+      <span>Audit Trail</span>
+    </div>
+    <h1 style="font-size: 1.6rem; font-weight: 800; color: var(--neutral-900);">Institutional Audit Trail</h1>
+    <p style="color: var(--text-muted); font-size: 0.9rem;">
+      Complete immutable historical record of all teacher attendance corrections and HOD exemption decisions.
+    </p>
+  </div>
+
+  <!-- Teacher Attendance Corrections Section -->
+  <!-- Teacher Attendance Corrections Section -->
+  <div class="card" style="margin-bottom: 2rem; overflow: hidden; box-shadow: var(--shadow-sm);">
+    <div style="padding: 1.25rem 1.5rem; background: #ffffff; border-bottom: 1px solid var(--neutral-200); display: flex; justify-content: space-between; align-items: center;">
+      <div>
+        <h2 style="font-size: 1.15rem; font-weight: 800; color: var(--neutral-900);">
+          Audited Teacher Attendance Corrections
+        </h2>
+        <p style="font-size: 0.85rem; color: var(--text-muted); margin-top: 0.15rem;">
+          Mandatory audited adjustments marked by classroom instructors.
+        </p>
+      </div>
+      <span class="id-pill" style="font-weight: 600;">{{ corrections|length }} logged</span>
+    </div>
+
+    <div class="table-responsive">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th style="width: 170px;">Date &amp; Time</th>
+            <th style="width: 140px;">Lecture Session</th>
+            <th style="min-width: 180px;">Student</th>
+            <th style="width: 190px;">Correction</th>
+            <th style="min-width: 240px;">Mandatory Explanation</th>
+            <th style="width: 150px;">Changed By</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for c in corrections %}
+          <tr>
+            <td>
+              <strong style="color: var(--neutral-900);">{{ c.timestamp.strftime('%b %d, %Y') }}</strong>
+              <div style="font-size: 0.8rem; color: var(--text-muted);">{{ c.timestamp.strftime('%I:%M %p') }}</div>
+            </td>
+            <td>
+              <span class="id-pill">#LEC-{{ c.lecture_id }}</span>
+              <div style="font-size: 0.8rem; font-weight: 600; color: var(--primary); margin-top: 0.2rem;">
+                {{ c.lecture.assignment.subject.code if c.lecture and c.lecture.assignment else '' }}
+              </div>
+            </td>
+            <td>
+              <div class="student-name-cell">{{ c.student.name if c.student else c.student_id }}</div>
+              <div style="font-size: 0.8rem; color: var(--text-muted);">{{ c.student_id }}</div>
+            </td>
+            <td>
+              <span class="status-pill neutral" style="font-size: 0.72rem;">{{ c.old_status }}</span>
+              <span style="font-size: 0.85rem; color: var(--neutral-400); margin: 0 0.25rem;">&rarr;</span>
+              <span class="status-pill satisfactory" style="font-size: 0.72rem;">{{ c.new_status }}</span>
+            </td>
+            <td style="font-size: 0.88rem; color: var(--neutral-800); line-height: 1.45;">
+              {{ c.reason }}
+            </td>
+            <td style="font-size: 0.88rem; font-weight: 600; color: var(--neutral-700);">
+              {{ c.changed_by.name if c.changed_by else 'Faculty' }}
+            </td>
+          </tr>
+          {% else %}
+          <tr>
+            <td colspan="6" style="text-align: center; padding: 2.5rem; color: var(--text-muted);">
+              No teacher attendance corrections on record.
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- HOD Manual Exemptions Section -->
+  <div class="card" style="overflow: hidden; box-shadow: var(--shadow-sm);">
+    <div style="padding: 1.25rem 1.5rem; background: #ffffff; border-bottom: 1px solid var(--neutral-200); display: flex; justify-content: space-between; align-items: center;">
+      <div>
+        <h2 style="font-size: 1.15rem; font-weight: 800; color: var(--neutral-900);">
+          HOD Manual Exemption Audit History
+        </h2>
+        <p style="font-size: 0.85rem; color: var(--text-muted); margin-top: 0.15rem;">
+          Special institutional attendance grants or revocations for approved competitions and sports.
+        </p>
+      </div>
+      <span class="id-pill" style="font-weight: 600;">{{ exemptions|length }} logged</span>
+    </div>
+
+    <div class="table-responsive">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th style="width: 170px;">Date &amp; Time</th>
+            <th style="min-width: 180px;">Student</th>
+            <th style="width: 160px;">Subject Scope</th>
+            <th style="width: 110px; text-align: center;">Action</th>
+            <th style="width: 90px; text-align: center;">Lectures</th>
+            <th style="min-width: 240px;">Mandatory Official Reason</th>
+            <th style="width: 150px;">Authorized By</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for e in exemptions %}
+          <tr>
+            <td>
+              <strong style="color: var(--neutral-900);">{{ e.timestamp.strftime('%b %d, %Y') }}</strong>
+              <div style="font-size: 0.8rem; color: var(--text-muted);">{{ e.timestamp.strftime('%I:%M %p') }}</div>
+            </td>
+            <td>
+              <div class="student-name-cell">{{ e.student.name if e.student else e.student_id }}</div>
+              <div style="font-size: 0.8rem; color: var(--text-muted);">{{ e.student_id }}</div>
+            </td>
+            <td>
+              <span style="font-weight: 600; color: var(--neutral-800);">
+                {{ e.subject.code ~ ' - ' ~ e.subject.name if e.subject else 'All Department Subjects' }}
+              </span>
+            </td>
+            <td style="text-align: center;">
+              {% if e.action == 'GRANT' %}
+                <span class="status-pill satisfactory">✓ GRANT</span>
+              {% else %}
+                <span class="status-pill defaulter">✕ REVOKE</span>
+              {% endif %}
+            </td>
+            <td style="text-align: center;">
+              <strong style="font-size: 1.05rem; color: var(--neutral-900);">{{ e.lectures_count }}</strong>
+            </td>
+            <td style="font-size: 0.88rem; color: var(--neutral-800); line-height: 1.45;">
+              {{ e.reason }}
+            </td>
+            <td style="font-size: 0.88rem; font-weight: 600; color: var(--neutral-700);">
+              {{ e.granted_by.name if e.granted_by else 'HOD' }}
+            </td>
+          </tr>
+          {% else %}
+          <tr>
+            <td colspan="7" style="text-align: center; padding: 2.5rem; color: var(--text-muted);">
+              No manual exemptions on record.
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

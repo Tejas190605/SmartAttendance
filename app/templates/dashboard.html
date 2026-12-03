@@ -1,0 +1,111 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard &bull; Smart Attendance{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Admin Dashboard</h1>
+    <p class="page-subtitle">Real-time attendance overview for {{ today }}</p>
+  </div>
+  <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+    <a href="{{ url_for('main.scanner') }}" class="btn btn-primary">
+      Launch Scanner
+    </a>
+    <a href="{{ url_for('main.students') }}" class="btn btn-secondary">
+      + Register Student
+    </a>
+    <a href="{{ url_for('main.attendance_export', date=today) }}" class="btn btn-secondary">
+      Export Today's CSV
+    </a>
+  </div>
+</div>
+
+<!-- Metrics Cards -->
+<div class="metrics-grid">
+  <div class="metric-card">
+    <span class="metric-label">Total Registered</span>
+    <div class="metric-value">{{ stats.total_students }}</div>
+    <span class="metric-subtext">Active student records</span>
+  </div>
+
+  <div class="metric-card">
+    <span class="metric-label">Present Today</span>
+    <div class="metric-value" style="color: var(--success);">{{ stats.today_attendance }}</div>
+    <span class="metric-subtext">Verified scans on {{ today }}</span>
+  </div>
+
+  <div class="metric-card">
+    <span class="metric-label">Attendance Rate</span>
+    <div class="metric-value" style="color: var(--primary);">{{ stats.attendance_rate }}%</div>
+    <span class="metric-subtext">{{ stats.today_attendance }} of {{ stats.total_students }} students present</span>
+  </div>
+
+  <div class="metric-card">
+    <span class="metric-label">Arduino LCD Display</span>
+    <div class="metric-value" style="font-size: 1.35rem; margin-top: 0.6rem; color: {% if lcd_status.connected %}var(--success){% else %}var(--danger){% endif %};">
+      {% if lcd_status.connected %}
+        CONNECTED ({{ lcd_status.configured_port }})
+      {% else %}
+        DISCONNECTED
+      {% endif %}
+    </div>
+    <span class="metric-subtext">
+      {% if lcd_status.connected %}
+        16&times;2 I&sup2;C LCD active at 9600 baud
+      {% else %}
+        Web continues operating normally. <a href="{{ url_for('main.settings') }}">Check settings</a>
+      {% endif %}
+    </span>
+  </div>
+</div>
+
+<!-- Recent Scans Table -->
+<div class="card">
+  <div class="card-header">
+    <h2 class="card-title">Recent Attendance Scans (Today)</h2>
+    <a href="{{ url_for('main.attendance_history') }}" class="btn btn-secondary btn-sm">
+      View All History &rarr;
+    </a>
+  </div>
+  <div class="table-responsive">
+    <table class="table">
+      <thead>
+        <tr>
+          <th>Time (UTC)</th>
+          <th>Student ID</th>
+          <th>Name</th>
+          <th>Department</th>
+          <th>Status</th>
+          <th>Source</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% if stats.recent_attendances %}
+          {% for att in stats.recent_attendances %}
+            <tr>
+              <td><strong>{{ att.timestamp.split(' ')[1] }}</strong></td>
+              <td><code>{{ att.student_id }}</code></td>
+              <td>{{ att.student_name }}</td>
+              <td>{{ att.department or "—" }}</td>
+              <td><span class="badge badge-success">{{ att.status }}</span></td>
+              <td>
+                <span class="badge badge-secondary">{{ att.source }}</span>
+              </td>
+            </tr>
+          {% endfor %}
+        {% else %}
+          <tr>
+            <td colspan="6" style="text-align: center; padding: 2.5rem; color: var(--text-muted);">
+              No attendance records recorded yet for today.<br>
+              <a href="{{ url_for('main.scanner') }}" class="btn btn-primary btn-sm" style="margin-top: 0.75rem;">
+                Open QR Scanner to Start
+              </a>
+            </td>
+          </tr>
+        {% endif %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

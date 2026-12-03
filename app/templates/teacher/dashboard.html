@@ -1,0 +1,192 @@
+{% extends "base.html" %}
+
+{% block title %}Teacher Dashboard &bull; Smart Attendance{% endblock %}
+
+{% block content %}
+<div class="dashboard-container">
+  <!-- Header Banner -->
+  <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem; flex-wrap: wrap; gap: 1rem;">
+    <div>
+      <h1 style="font-size: 1.6rem; font-weight: 800; color: var(--neutral-900);">Teacher Portal</h1>
+      <p style="color: var(--text-muted); font-size: 0.95rem;">Welcome back, {{ user.name }} &bull; Department of {{ user.department }}</p>
+    </div>
+  </div>
+
+  {% if active_lecture %}
+  <!-- Active Live Lecture Alert Card -->
+  <div class="card" style="border-left: 5px solid var(--success); background: #f0fdf4; margin-bottom: 2rem; padding: 1.5rem;">
+    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+      <div>
+        <div style="display: flex; align-items: center; gap: 0.5rem;">
+          <span class="status-dot green" style="width: 10px; height: 10px;"></span>
+          <span style="font-weight: 700; color: var(--success); font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.05em;">LIVE LECTURE IN PROGRESS</span>
+        </div>
+        <h2 style="font-size: 1.3rem; font-weight: 800; margin-top: 0.35rem; color: var(--neutral-900);">
+          {{ active_lecture.assignment.subject.code }}: {{ active_lecture.assignment.subject.name }}
+        </h2>
+        <p style="color: var(--neutral-600); font-size: 0.9rem; margin-top: 0.2rem;">
+          Class: <strong>{{ active_lecture.assignment.academic_class.name }}</strong> &bull;
+          Session Token: <code style="background: rgba(0,0,0,0.06); padding: 2px 6px; border-radius: 4px; font-weight: 700;">{{ active_lecture.session_token }}</code> &bull;
+          Started at: {{ active_lecture.start_time.strftime('%I:%M %p') }}
+        </p>
+      </div>
+      <div>
+        <a href="{{ url_for('teacher.live_lecture', lecture_id=active_lecture.id) }}" class="btn btn-primary" style="padding: 0.75rem 1.25rem; font-weight: 700;">
+          Open Live Lecture Console &rarr;
+        </a>
+      </div>
+    </div>
+  </div>
+  {% endif %}
+
+  <!-- Assigned Classes & Subjects Grid -->
+  <div style="margin-bottom: 2.5rem;">
+    <h2 style="font-size: 1.2rem; font-weight: 700; color: var(--neutral-900); margin-bottom: 1rem;">My Assigned Classes &amp; Subjects</h2>
+    
+    {% if assignments %}
+    <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 1.25rem;">
+      {% for a in assignments %}
+      <div class="card" style="padding: 1.5rem; display: flex; flex-direction: column; justify-content: space-between;">
+        <div>
+          <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 0.5rem;">
+            <span style="font-size: 0.8rem; font-weight: 700; color: var(--primary); background: var(--primary-light); padding: 0.2rem 0.6rem; border-radius: 6px;">
+              {{ a.subject.code }}
+            </span>
+            <span style="font-size: 0.85rem; font-weight: 600; color: var(--neutral-600);">
+              {{ a.academic_class.name }}
+            </span>
+          </div>
+          <h3 style="font-size: 1.15rem; font-weight: 700; color: var(--neutral-900); margin-bottom: 0.5rem;">
+            {{ a.subject.name }}
+          </h3>
+          <p style="font-size: 0.88rem; color: var(--text-muted); margin-bottom: 1.25rem;">
+            Academic Year: {{ a.academic_class.academic_year }} &bull; Semester {{ a.academic_class.semester }}
+            <br>Class Size: {{ a.academic_class.students|length }} Enrolled Students
+          </p>
+        </div>
+
+        <div style="display: flex; gap: 0.75rem; border-top: 1px solid var(--surface-border); padding-top: 1rem;">
+          <a href="{{ url_for('teacher.class_roster', assignment_id=a.id) }}" class="btn btn-outline" style="flex: 1; text-align: center; font-size: 0.88rem;">
+            View Class Roster
+          </a>
+          <button type="button" class="btn btn-primary" style="flex: 1; text-align: center; font-size: 0.88rem;" onclick="openStartLectureModal('{{ a.id }}', '{{ a.subject.code }} - {{ a.subject.name }}', '{{ a.academic_class.name }}')">
+            Start Lecture
+          </button>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="card" style="padding: 3rem; text-align: center;">
+      <p style="color: var(--text-muted);">No teaching assignments have been allocated to your account yet.</p>
+      <p style="font-size: 0.85rem; color: var(--text-muted); margin-top: 0.3rem;">Please contact your Head of Department (HOD) to configure your subject allocations.</p>
+    </div>
+    {% endif %}
+  </div>
+
+  <!-- Recent Lectures History Table -->
+  <div>
+    <h2 style="font-size: 1.2rem; font-weight: 700; color: var(--neutral-900); margin-bottom: 1rem;">Recent Lecture Sessions</h2>
+    <div class="card" style="overflow-x: auto;">
+      {% if recent_lectures %}
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Date &amp; Time</th>
+            <th>Class</th>
+            <th>Subject</th>
+            <th>Status</th>
+            <th>Attendance Count</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for lec in recent_lectures %}
+          <tr>
+            <td>
+              <strong>{{ lec.start_time.strftime('%b %d, %Y') }}</strong>
+              <div style="font-size: 0.8rem; color: var(--text-muted);">{{ lec.start_time.strftime('%I:%M %p') }}</div>
+            </td>
+            <td><strong>{{ lec.assignment.academic_class.name }}</strong></td>
+            <td>{{ lec.assignment.subject.code }} &bull; {{ lec.assignment.subject.name }}</td>
+            <td>
+              {% if lec.status == 'ACTIVE' %}
+                <span class="role-badge role-teacher">ACTIVE</span>
+              {% else %}
+                <span style="font-size: 0.8rem; font-weight: 600; color: var(--neutral-600); background: var(--neutral-100); padding: 2px 8px; border-radius: 4px;">CONCLUDED</span>
+              {% endif %}
+            </td>
+            <td>
+              <strong>{{ lec.attendances|length }}</strong>
+              <span style="color: var(--text-muted); font-size: 0.82rem;">/ {{ lec.assignment.academic_class.students|length }}</span>
+            </td>
+            <td>
+              <a href="{{ url_for('teacher.live_lecture', lecture_id=lec.id) }}" class="btn btn-outline btn-sm">
+                {% if lec.status == 'ACTIVE' %}Open Console{% else %}View Details{% endif %}
+              </a>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% else %}
+      <div style="padding: 2rem; text-align: center; color: var(--text-muted);">
+        No past lecture sessions found. Click <strong>Start Lecture</strong> on an assigned class to begin tracking.
+      </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<!-- Start Lecture Modal -->
+<div id="startLectureModal" class="no-print" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 1000; align-items: center; justify-content: center; padding: 1rem;">
+  <div class="card" style="max-width: 480px; width: 100%; padding: 2rem; box-shadow: var(--shadow-lg);">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.25rem;">
+      <h3 style="font-size: 1.25rem; font-weight: 700;">Start New Lecture</h3>
+      <button type="button" onclick="closeStartLectureModal()" style="background: none; border: none; font-size: 1.5rem; cursor: pointer; color: var(--neutral-400);">&times;</button>
+    </div>
+
+    <form method="POST" action="{{ url_for('teacher.start_lecture') }}">
+      <input type="hidden" id="modalAssignmentId" name="assignment_id" value="">
+      
+      <div style="margin-bottom: 1rem; background: var(--neutral-50); padding: 0.75rem; border-radius: var(--radius-sm); border: 1px solid var(--neutral-200);">
+        <div style="font-size: 0.8rem; color: var(--text-muted); text-transform: uppercase;">Class &amp; Subject</div>
+        <div id="modalSubjectText" style="font-weight: 700; color: var(--neutral-900); font-size: 0.95rem; margin-top: 0.2rem;"></div>
+      </div>
+
+      <div class="form-group" style="margin-bottom: 1.25rem;">
+        <label for="late_threshold_minutes" style="display: block; font-weight: 600; font-size: 0.88rem; margin-bottom: 0.4rem;">
+          On-Time Window / Late Threshold (Minutes)
+        </label>
+        <input type="number" id="late_threshold_minutes" name="late_threshold_minutes" class="form-control" value="10" min="1" max="60" required style="width: 100%; padding: 0.65rem 0.9rem;">
+        <span style="font-size: 0.78rem; color: var(--text-muted); display: block; margin-top: 0.25rem;">
+          Students scanning after this window from start time are automatically flagged as <strong>LATE</strong>.
+        </span>
+      </div>
+
+      <div class="form-group" style="margin-bottom: 1.5rem;">
+        <label for="topic" style="display: block; font-weight: 600; font-size: 0.88rem; margin-bottom: 0.4rem;">
+          Lecture Topic / Remarks (Optional)
+        </label>
+        <input type="text" id="topic" name="topic" class="form-control" placeholder="e.g. Relational Normalization BCNF" style="width: 100%; padding: 0.65rem 0.9rem;">
+      </div>
+
+      <div style="display: flex; justify-content: flex-end; gap: 0.75rem;">
+        <button type="button" class="btn btn-outline" onclick="closeStartLectureModal()">Cancel</button>
+        <button type="submit" class="btn btn-primary" style="font-weight: 700;">Start Lecture &amp; Enable Scans</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+function openStartLectureModal(assignmentId, subjectName, className) {
+  document.getElementById('modalAssignmentId').value = assignmentId;
+  document.getElementById('modalSubjectText').innerText = subjectName + ' (' + className + ')';
+  document.getElementById('startLectureModal').style.display = 'flex';
+}
+function closeStartLectureModal() {
+  document.getElementById('startLectureModal').style.display = 'none';
+}
+</script>
+{% endblock %}

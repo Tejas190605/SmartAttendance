@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+
+{% block title %}QR Badge &bull; {{ student.name }}{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Student Attendance Badge</h1>
+    <p class="page-subtitle">Cryptographically signed token badge for {{ student.name }}</p>
+  </div>
+  <div>
+    <a href="{{ url_for('main.students') }}" class="btn btn-secondary">
+      &larr; Back to Students
+    </a>
+  </div>
+</div>
+
+<div class="qr-card-center">
+  <div style="font-size: 0.8rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: var(--primary);">
+    Smart Attendance ID Badge
+  </div>
+
+  <h2 style="font-size: 1.45rem; font-weight: 700; margin: 0.5rem 0 0.15rem; color: var(--neutral-900);">
+    {{ student.name }}
+  </h2>
+  
+  <div style="font-size: 0.95rem; color: var(--text-muted); margin-bottom: 0.75rem;">
+    ID: <code>{{ student.student_id }}</code> {% if student.department %} &bull; {{ student.department }}{% endif %}
+  </div>
+
+  <div class="qr-image-frame">
+    <img src="{{ qr_bundle.qr_data_uri }}" alt="QR Code for {{ student.name }}">
+  </div>
+
+  <div style="font-size: 0.8rem; color: var(--text-muted); max-width: 320px; margin: 0 auto 1.5rem; line-height: 1.4;">
+    Scan this code with the Smart Attendance scanner to mark attendance. The embedded token is server-signed to prevent forgery.
+  </div>
+
+  <div style="display: flex; gap: 0.5rem; justify-content: center; flex-wrap: wrap;">
+    <a href="{{ url_for('main.student_qr_png', student_id=student.student_id) }}" class="btn btn-primary btn-sm">
+      Download QR (PNG)
+    </a>
+    <button onclick="window.print()" class="btn btn-secondary btn-sm">
+      Print Badge
+    </button>
+    <a href="{{ url_for('main.scanner') }}" class="btn btn-success btn-sm">
+      Open Scanner
+    </a>
+  </div>
+</div>
+{% endblock %}

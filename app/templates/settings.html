@@ -1,0 +1,216 @@
+{% extends "base.html" %}
+
+{% block title %}Settings &amp; Hardware Diagnostics &bull; Smart Attendance{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Hardware &amp; System Settings</h1>
+    <p class="page-subtitle">Configure Arduino serial connection and diagnose 16&times;2 I&sup2;C LCD</p>
+  </div>
+</div>
+
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 1.5rem; align-items: start;">
+  <!-- Hardware Status Card -->
+  <div class="card">
+    <div class="card-header">
+      <h2 class="card-title">Arduino LCD Connection</h2>
+      <span class="badge {% if lcd_status.connected %}badge-success{% else %}badge-danger{% endif %}">
+        {% if lcd_status.connected %}Connected{% else %}Disconnected{% endif %}
+      </span>
+    </div>
+    <div class="card-body">
+      <div style="margin-bottom: 1rem;">
+        <div style="font-size: 0.85rem; color: var(--text-muted);">Current Serial Port:</div>
+        <div style="font-size: 1.15rem; font-weight: 700;">{{ lcd_status.configured_port }}</div>
+      </div>
+
+      <div style="margin-bottom: 1rem;">
+        <div style="font-size: 0.85rem; color: var(--text-muted);">Baud Rate:</div>
+        <div style="font-size: 1.05rem; font-weight: 600;">{{ lcd_status.baudrate }} baud</div>
+      </div>
+
+      {% if lcd_status.last_error %}
+        <div class="alert alert-warning" style="font-size: 0.82rem; margin-bottom: 1rem;">
+          <strong>Hardware Status:</strong> {{ lcd_status.last_error }}
+        </div>
+      {% endif %}
+
+      <!-- Test LCD Trigger Button -->
+      <button id="testLcdBtn" class="btn btn-primary btn-block" style="margin-bottom: 0.75rem;">
+        Send Test Message to LCD
+      </button>
+      <div id="testLcdFeedback" style="display: none; font-size: 0.85rem; margin-top: 0.5rem;"></div>
+
+      <hr style="border: 0; border-top: 1px solid var(--neutral-200); margin: 1.25rem 0;">
+
+      <!-- Change Port Form -->
+      <form method="POST" action="{{ url_for('main.api_lcd_configure') }}">
+        <h4 style="font-size: 0.95rem; font-weight: 600; margin-bottom: 0.75rem;">Switch COM Port</h4>
+        <div class="form-group">
+          <label for="port" class="form-label">Select or Type Port:</label>
+          <input
+            type="text"
+            id="port"
+            name="port"
+            class="form-control"
+            value="{{ lcd_status.configured_port }}"
+            placeholder="e.g. COM9, COM3"
+            required
+          >
+        </div>
+
+        <div class="form-group">
+          <label for="baudrate" class="form-label">Baud Rate:</label>
+          <select id="baudrate" name="baudrate" class="form-control">
+            <option value="9600" {% if lcd_status.baudrate == 9600 %}selected{% endif %}>9600 (Recommended)</option>
+            <option value="115200" {% if lcd_status.baudrate == 115200 %}selected{% endif %}>115200</option>
+          </select>
+        </div>
+
+        <button type="submit" class="btn btn-secondary btn-block">
+          Reconnect to Port
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Detected Ports & Troubleshooting Card -->
+  <div class="card" style="grid-column: span 2;">
+    <div class="card-header">
+      <h2 class="card-title">Detected Serial Devices on Windows</h2>
+      <a href="{{ url_for('main.settings') }}" class="btn btn-secondary btn-sm">Refresh List</a>
+    </div>
+    <div class="card-body">
+      {% if lcd_status.available_ports %}
+        <div class="table-responsive" style="margin-bottom: 1.5rem;">
+          <table class="table">
+            <thead>
+              <tr>
+                <th>Port</th>
+                <th>Device Description</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for p in lcd_status.available_ports %}
+                <tr>
+                  <td><strong>{{ p.port }}</strong></td>
+                  <td>{{ p.description or "Generic Serial Device" }}</td>
+                  <td>
+                    {% if p.port == lcd_status.configured_port and lcd_status.connected %}
+                      <span class="badge badge-success">Active</span>
+                    {% else %}
+                      <form method="POST" action="{{ url_for('main.api_lcd_configure') }}" style="display:inline;">
+                        <input type="hidden" name="port" value="{{ p.port }}">
+                        <input type="hidden" name="baudrate" value="{{ lcd_status.baudrate }}">
+                        <button type="submit" class="btn btn-secondary btn-sm">Use {{ p.port }}</button>
+                      </form>
+                    {% endif %}
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <p style="color: var(--text-muted); margin-bottom: 1.5rem;">
+          No active COM ports detected. Ensure your Arduino USB cable is plugged in firmly.
+        </p>
+      {% endif %}
+
+      <div style="background: var(--neutral-50); padding: 1.25rem; border-radius: var(--radius-md); border: 1px solid var(--neutral-200); margin-bottom: 1.25rem;">
+        <h4 style="font-size: 0.95rem; font-weight: 700; margin-bottom: 0.5rem; color: var(--neutral-800);">
+          Hardware Troubleshooting Checklist
+        </h4>
+        <ul style="font-size: 0.85rem; line-height: 1.6; color: var(--neutral-700); padding-left: 1.25rem;">
+          <li><strong>Wiring:</strong> GND &rarr; GND, VCC &rarr; 5V, SDA &rarr; A4, SCL &rarr; A5.</li>
+          <li><strong>Blue Potentiometer:</strong> If the LCD lights up but shows boxes or no letters, turn the blue screw on the back of the I&sup2;C backpack with a screwdriver to adjust contrast.</li>
+          <li><strong>I&sup2;C Address:</strong> Verify address is <code>0x27</code> (default for PCF8574 backpacks).</li>
+          <li><strong>COM Port Lock:</strong> Close the Arduino IDE Serial Monitor before running the Flask app, because only one program can hold a COM port at a time on Windows.</li>
+          <li><strong>Resilience:</strong> The web app works completely even if the Arduino is unplugged or disconnected.</li>
+        </ul>
+      </div>
+
+      <!-- Local HTTPS & Mobile Camera Trust Card -->
+      <div style="background: #ffffff; padding: 1.25rem; border-radius: var(--radius-md); border: 1px solid var(--primary-light); box-shadow: var(--shadow-sm);">
+        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.6rem;">
+          <h4 style="font-size: 0.95rem; font-weight: 700; margin: 0; color: var(--neutral-900);">
+            Local HTTPS &amp; Smartphone Camera Setup
+          </h4>
+          <a href="/ca.crt" class="btn btn-primary btn-sm">
+            Download Root CA (ca.crt)
+          </a>
+        </div>
+        <p style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 0.75rem;">
+          Modern smartphone browsers require a secure HTTPS origin to enable the camera API for QR scanning over LAN.
+        </p>
+
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1rem; font-size: 0.82rem; line-height: 1.5;">
+          <div style="background: var(--neutral-50); padding: 0.85rem; border-radius: var(--radius-sm); border: 1px solid var(--neutral-200);">
+            <strong>🤖 Android Setup:</strong>
+            <ol style="margin-left: 1.15rem; margin-top: 0.35rem;">
+              <li>Tap <strong>Download Root CA</strong> above on your phone.</li>
+              <li>Go to phone <strong>Settings</strong> &rarr; <strong>Security / Privacy</strong> &rarr; <strong>More Security Settings</strong> &rarr; <strong>Encryption &amp; credentials</strong>.</li>
+              <li>Select <strong>Install a certificate</strong> &rarr; <strong>CA certificate</strong>.</li>
+              <li>Select the downloaded <code>smartattendance_ca.crt</code> file.</li>
+            </ol>
+          </div>
+
+          <div style="background: var(--neutral-50); padding: 0.85rem; border-radius: var(--radius-sm); border: 1px solid var(--neutral-200);">
+            <strong>🍎 iOS (iPhone) Setup:</strong>
+            <ol style="margin-left: 1.15rem; margin-top: 0.35rem;">
+              <li>Tap <strong>Download Root CA</strong> above in Safari. Tap <strong>Allow</strong>.</li>
+              <li>Go to <strong>Settings</strong> &rarr; <strong>Profile Downloaded</strong> &rarr; <strong>Install</strong>.</li>
+              <li>Go to <strong>Settings</strong> &rarr; <strong>General</strong> &rarr; <strong>About</strong> &rarr; <strong>Certificate Trust Settings</strong>.</li>
+              <li>Toggle <strong>ENABLE FULL TRUST</strong> for <em>SmartAttendance Local Root CA</em>.</li>
+            </ol>
+          </div>
+        </div>
+
+        <div style="font-size: 0.78rem; color: var(--text-muted); margin-top: 0.75rem;">
+          <em>To remove trust when finished:</em> On Android, go to <em>User Credentials</em> and tap <em>Remove</em>. On iOS, go to <em>VPN &amp; Device Management</em> and tap <em>Remove Profile</em>.
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+  const testBtn = document.getElementById("testLcdBtn");
+  const feedback = document.getElementById("testLcdFeedback");
+
+  if (testBtn) {
+    testBtn.addEventListener("click", async function () {
+      testBtn.disabled = true;
+      testBtn.textContent = "Sending test message...";
+      feedback.style.display = "none";
+
+      try {
+        const resp = await fetch("/api/lcd/test", { method: "POST" });
+        const data = await resp.json();
+
+        feedback.style.display = "block";
+        if (resp.ok && data.success) {
+          feedback.className = "alert alert-success";
+          feedback.textContent = data.message;
+        } else {
+          feedback.className = "alert alert-danger";
+          feedback.textContent = data.message || "Failed to communicate with LCD.";
+        }
+      } catch (err) {
+        feedback.style.display = "block";
+        feedback.className = "alert alert-danger";
+        feedback.textContent = "Network error while triggering LCD test.";
+      } finally {
+        testBtn.disabled = false;
+        testBtn.textContent = "Send Test Message to LCD";
+      }
+    });
+  }
+});
+</script>
+{% endblock %}

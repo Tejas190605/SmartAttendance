@@ -1,0 +1,46 @@
+# Virtual environment
+venv/
+.venv/
+env/
+
+# Python cache
+__pycache__/
+*.py[cod]
+*$py.class
+*.pytest_cache/
+.coverage
+htmlcov/
+
+# Flask / SQLite runtime
+instance/*.db
+instance/*.sqlite
+*.sqlite3
+*.db
+*.db.*
+*.backup
+backups/
+qa_reports/
+uploads/
+
+# Environment variables
+.env
+
+# IDE / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# QR exports temp
+temp_qr/
+
+# TLS private keys & local certs
+certs/*.key
+certs/*.pem
+certs/*.crt
+
+# Local non-technical / demo artifacts
+DEMO_ACCOUNTS_LOCAL.md
+AUDIT_AND_PLAN.md
+FINAL_VERIFICATION_REPORT.md
+

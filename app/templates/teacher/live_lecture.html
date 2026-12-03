@@ -1,0 +1,567 @@
+{% extends "base.html" %}
+
+{% block title %}Live Lecture &bull; {{ assignment.subject.code }} &bull; Smart Attendance{% endblock %}
+
+{% block extra_head %}
+<!-- HTML5 QR Scanner library for direct camera scanning in teacher console -->
+<script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
+{% endblock %}
+
+{% block content %}
+<div class="dashboard-container">
+  <!-- Top Navigation & Status -->
+  <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; flex-wrap: wrap; gap: 0.5rem;">
+    <div style="font-size: 0.88rem; color: var(--text-muted);">
+      <a href="{{ url_for('teacher.dashboard') }}" style="color: var(--primary); text-decoration: none;">&larr; Teacher Dashboard</a>
+      <span> / </span>
+      <a href="{{ url_for('teacher.class_roster', assignment_id=assignment.id) }}" style="color: var(--primary); text-decoration: none;">{{ assignment.academic_class.name }}</a>
+      <span> / </span>
+      <span>Live Lecture #{{ lecture.id }}</span>
+    </div>
+
+    <div>
+      {% if lecture.status == 'ACTIVE' %}
+      <form method="POST" action="{{ url_for('teacher.end_lecture', lecture_id=lecture.id) }}" onsubmit="return confirm('Are you sure you want to conclude this lecture? Attendance marking will be locked.');" style="display: inline;">
+        <button type="submit" class="btn btn-outline" style="color: var(--danger); border-color: var(--danger); font-weight: 700;">
+          Conclude &amp; Lock Lecture
+        </button>
+      </form>
+      {% else %}
+      <span class="role-badge" style="background: #e2e8f0; color: #475569; padding: 0.4rem 0.8rem; font-size: 0.82rem;">
+        CONCLUDED ON {{ lecture.end_time.strftime('%I:%M %p') if lecture.end_time else 'N/A' }}
+      </span>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- Lecture Info Header Card -->
+  <div class="card" style="padding: 1.5rem; margin-bottom: 1.5rem; {% if lecture.status == 'ACTIVE' %}border-left: 5px solid var(--success);{% else %}border-left: 5px solid var(--neutral-400);{% endif %}">
+    <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 1rem;">
+      <div>
+        <div style="display: flex; align-items: center; gap: 0.6rem; margin-bottom: 0.35rem;">
+          {% if lecture.status == 'ACTIVE' %}
+            <span class="status-dot green"></span>
+            <span style="font-weight: 700; color: var(--success); font-size: 0.82rem; letter-spacing: 0.05em; text-transform: uppercase;">ACTIVE SESSION</span>
+          {% else %}
+            <span class="status-dot" style="background: #94a3b8;"></span>
+            <span style="font-weight: 700; color: #64748b; font-size: 0.82rem; letter-spacing: 0.05em; text-transform: uppercase;">SESSION LOCKED</span>
+          {% endif %}
+          <span style="font-size: 0.82rem; color: var(--text-muted);">&bull; Class: <strong>{{ assignment.academic_class.name }}</strong></span>
+        </div>
+        <h1 style="font-size: 1.5rem; font-weight: 800; color: var(--neutral-900);">
+          {{ assignment.subject.code }}: {{ assignment.subject.name }}
+        </h1>
+        <p style="color: var(--neutral-600); font-size: 0.9rem; margin-top: 0.25rem;">
+          Topic: <em>{{ lecture.topic or 'General Lecture Session' }}</em> &bull;
+          Started at: <strong>{{ lecture.start_time.strftime('%I:%M %p') }}</strong> &bull;
+          Late Threshold: <strong>{{ lecture.late_threshold_minutes }} mins</strong>
+        </p>
+      </div>
+
+      <div style="text-align: right; background: var(--neutral-50); padding: 0.75rem 1.25rem; border-radius: var(--radius-sm); border: 1px solid var(--neutral-200);">
+        <div style="font-size: 0.75rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em;">Session Code</div>
+        <div style="font-size: 1.3rem; font-weight: 800; color: var(--primary); font-family: monospace;">{{ lecture.session_token }}</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Attendance Window Status & Countdown Timer Card -->
+  {% if lecture.status == 'ACTIVE' %}
+  <div class="card" id="attendanceControlCard" style="padding: 1.25rem 1.5rem; margin-bottom: 1.5rem; background: var(--surface); border: 2px solid {% if lecture.attendance_status == 'CLOSED' %}var(--neutral-300){% elif lecture.is_attendance_expired() %}var(--danger){% else %}var(--primary){% endif %};">
+    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+      <div>
+        <div style="display: flex; align-items: center; gap: 0.6rem; margin-bottom: 0.25rem; flex-wrap: wrap;">
+          <span style="font-size: 0.8rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-muted);">
+            Attendance Window:
+          </span>
+          <span id="attendanceStatusBadge" class="role-badge" style="{% if lecture.attendance_status == 'CLOSED' %}background: #f1f5f9; color: #475569; border: 1px solid #cbd5e1;{% elif lecture.is_attendance_expired() %}background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5;{% else %}background: #dcfce7; color: #166534; border: 1px solid #86efac;{% endif %} font-weight: 700; font-size: 0.82rem;">
+            {% if lecture.attendance_status == 'CLOSED' %}
+              ATTENDANCE CLOSED &bull; LECTURE IN PROGRESS
+            {% elif lecture.is_attendance_expired() %}
+              ATTENDANCE TIME EXPIRED
+            {% else %}
+              ATTENDANCE WINDOW OPEN
+            {% endif %}
+          </span>
+          <span class="nav-hardware-pill {% if lcd_service.is_connected %}online{% else %}offline{% endif %}" title="Classroom LCD Status">
+            <span class="status-indicator-dot"></span>
+            LCD: {% if lcd_service.is_connected %}{{ lcd_service.port }} (Online){% else %}Offline{% endif %}
+          </span>
+        </div>
+        <p style="margin: 0; font-size: 0.88rem; color: var(--neutral-600);" id="attendanceStatusDesc">
+          {% if lecture.attendance_status == 'CLOSED' %}
+            Attendance collection confirmed closed. Lecture remains in progress.
+          {% elif lecture.is_attendance_expired() %}
+            The attendance countdown has ended. Please review or confirm closure.
+          {% else %}
+            Students can scan QR codes or submit student IDs while the countdown runs.
+          {% endif %}
+        </p>
+      </div>
+
+      <!-- Live Digital Clock & Closure Action -->
+      <div style="display: flex; align-items: center; gap: 1.25rem; flex-wrap: wrap;">
+        {% if lecture.attendance_status != 'CLOSED' %}
+        <div style="text-align: center; background: #0f172a; padding: 0.5rem 1.25rem; border-radius: var(--radius-sm); border: 1px solid #334155;">
+          <div style="font-size: 0.7rem; font-weight: 700; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.05em;">Time Remaining</div>
+          <div id="attendanceCountdownClock" style="font-size: 1.8rem; font-weight: 800; font-family: monospace; color: #38bdf8; line-height: 1.1;">
+            --:--
+          </div>
+        </div>
+        <form method="POST" action="{{ url_for('teacher.close_attendance', lecture_id=lecture.id) }}" style="display: inline;" onsubmit="return confirm('Confirm closing the attendance window? No further scans will be accepted.');">
+          <button type="submit" id="btnCloseAttendanceWindow" class="btn btn-outline" style="font-weight: 700; min-height: 44px; color: var(--primary); border-color: var(--primary);">
+            Close Attendance Window
+          </button>
+        </form>
+        {% else %}
+        <div style="padding: 0.5rem 1rem; background: var(--neutral-100); border-radius: var(--radius-sm); font-size: 0.85rem; font-weight: 700; color: var(--neutral-700);">
+          ✓ Attendance Closed
+        </div>
+        {% endif %}
+      </div>
+    </div>
+
+    <!-- 1-Minute and Expiry Warning Banner -->
+    <div id="timerWarningBanner" style="display: none; margin-top: 1rem; padding: 0.75rem 1rem; border-radius: var(--radius-sm); font-size: 0.9rem; font-weight: 600;"></div>
+  </div>
+
+  <!-- Attendance Expiry Confirmation Modal (State E) -->
+  <div id="attendanceExpiryModal" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.65); z-index: 9999; align-items: center; justify-content: center; backdrop-filter: blur(2px);">
+    <div class="card" style="width: 100%; max-width: 520px; padding: 2rem; background: var(--surface); box-shadow: 0 20px 25px -5px rgba(0,0,0,0.3); border-radius: var(--radius-md);">
+      <div style="display: flex; align-items: center; gap: 0.75rem; margin-bottom: 1rem;">
+        <div style="background: #fee2e2; color: #991b1b; width: 44px; height: 44px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 1.4rem;">
+          ⏰
+        </div>
+        <div>
+          <h2 style="font-size: 1.3rem; font-weight: 800; color: var(--neutral-900); margin: 0;">
+            Attendance time has ended
+          </h2>
+          <span style="font-size: 0.82rem; color: var(--text-muted);">
+            LCD display updated to: <code>TIME IS UP / AWAIT TEACHER</code>
+          </span>
+        </div>
+      </div>
+
+      <p style="font-size: 0.95rem; color: var(--neutral-700); line-height: 1.5; margin-bottom: 1.25rem;">
+        The attendance window for <strong>{{ assignment.subject.name }}</strong> &mdash; <em>{{ lecture.topic or 'General Lecture Session' }}</em> has expired.
+      </p>
+
+      <div style="background: var(--neutral-50); border: 1px solid var(--neutral-200); border-radius: var(--radius-sm); padding: 1rem; margin-bottom: 1.5rem;">
+        <div style="font-size: 0.8rem; font-weight: 700; color: var(--text-muted); text-transform: uppercase; margin-bottom: 0.5rem;">
+          Attendance Summary
+        </div>
+        <ul style="list-style: none; padding: 0; margin: 0; font-size: 0.92rem; line-height: 1.8;">
+          <li>&bull; Attendance recorded: <strong id="modalPresentCount" style="color: var(--success);">{{ present_count }}</strong></li>
+          <li>&bull; Total enrolled: <strong>{{ total_students }}</strong></li>
+          <li>&bull; Absent or unmarked: <strong id="modalAbsentCount" style="color: var(--danger);">{{ absent_count }}</strong></li>
+        </ul>
+      </div>
+
+      <div style="display: flex; justify-content: flex-end; gap: 0.75rem; flex-wrap: wrap;">
+        <button type="button" class="btn btn-outline" onclick="reviewAttendanceModal()" style="font-weight: 700; min-height: 44px;">
+          Review Attendance
+        </button>
+        <form method="POST" action="{{ url_for('teacher.close_attendance', lecture_id=lecture.id) }}" style="display: inline;">
+          <button type="submit" class="btn btn-primary" style="font-weight: 700; min-height: 44px; background: var(--success); border-color: var(--success);">
+            Close Attendance
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+  {% endif %}
+
+  <!-- Live Metrics Row -->
+  <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 1rem; margin-bottom: 1.5rem;">
+    <div class="card" style="padding: 1.25rem; text-align: center;">
+      <div style="font-size: 0.8rem; font-weight: 600; color: var(--text-muted); text-transform: uppercase;">Total Class</div>
+      <div style="font-size: 1.8rem; font-weight: 800; color: var(--neutral-900); margin-top: 0.2rem;" id="kpiTotal">{{ total_students }}</div>
+    </div>
+    <div class="card" style="padding: 1.25rem; text-align: center; border-bottom: 3px solid var(--success);">
+      <div style="font-size: 0.8rem; font-weight: 600; color: var(--success); text-transform: uppercase;">Present (Total)</div>
+      <div style="font-size: 1.8rem; font-weight: 800; color: var(--success); margin-top: 0.2rem;" id="kpiPresent">{{ present_count }}</div>
+    </div>
+    <div class="card" style="padding: 1.25rem; text-align: center; border-bottom: 3px solid var(--warning);">
+      <div style="font-size: 0.8rem; font-weight: 600; color: var(--warning); text-transform: uppercase;">Late Arrivals</div>
+      <div style="font-size: 1.8rem; font-weight: 800; color: var(--warning); margin-top: 0.2rem;" id="kpiLate">{{ late_count }}</div>
+    </div>
+    <div class="card" style="padding: 1.25rem; text-align: center; border-bottom: 3px solid var(--danger);">
+      <div style="font-size: 0.8rem; font-weight: 600; color: var(--danger); text-transform: uppercase;">Absent</div>
+      <div style="font-size: 1.8rem; font-weight: 800; color: var(--danger); margin-top: 0.2rem;" id="kpiAbsent">{{ absent_count }}</div>
+    </div>
+    <div class="card" style="padding: 1.25rem; text-align: center; border-bottom: 3px solid var(--primary);">
+      <div style="font-size: 0.8rem; font-weight: 600; color: var(--primary); text-transform: uppercase;">Attendance %</div>
+      <div style="font-size: 1.8rem; font-weight: 800; color: var(--primary); margin-top: 0.2rem;" id="kpiPct">{{ pct }}%</div>
+    </div>
+  </div>
+
+  {% if lecture.status == 'ACTIVE' %}
+  <!-- Live Scanner & Manual Input Console -->
+  <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin-bottom: 2rem;">
+    <!-- Left: Camera QR Scanner -->
+    <div class="card" style="padding: 1.5rem;">
+      <h3 style="font-size: 1.1rem; font-weight: 700; margin-bottom: 0.75rem; color: var(--neutral-900);">
+        Live QR Scanner (Camera)
+      </h3>
+      <div id="qr-reader" style="width: 100%; min-height: 240px; background: #000; border-radius: var(--radius-sm); overflow: hidden;"></div>
+      <div id="scanResultBanner" style="display: none; margin-top: 0.75rem; padding: 0.65rem 1rem; border-radius: var(--radius-sm); font-size: 0.9rem; font-weight: 600;"></div>
+    </div>
+
+    <!-- Right: Manual Entry & Quick Keypad -->
+    <div class="card" style="padding: 1.5rem; display: flex; flex-direction: column; justify-content: space-between;">
+      <div>
+        <h3 style="font-size: 1.1rem; font-weight: 700; margin-bottom: 0.75rem; color: var(--neutral-900);">
+          Manual Student ID Fallback
+        </h3>
+        <p style="color: var(--text-muted); font-size: 0.85rem; margin-bottom: 1rem;">
+          Type or scan student ID to mark attendance immediately for this lecture:
+        </p>
+        <form id="manualScanForm" onsubmit="submitManualScan(event)">
+          <div style="display: flex; gap: 0.5rem; margin-bottom: 0.75rem;">
+            <input type="text" id="manualStudentId" class="form-control" placeholder="e.g. STU-101" required style="flex: 1; padding: 0.7rem 1rem; font-weight: 600; text-transform: uppercase;">
+            <button type="submit" class="btn btn-primary" style="font-weight: 700; padding: 0 1.25rem;">Submit</button>
+          </div>
+        </form>
+      </div>
+
+      <div style="background: var(--neutral-50); padding: 1rem; border-radius: var(--radius-sm); border: 1px solid var(--neutral-200); font-size: 0.82rem; color: var(--text-muted);">
+        <strong>Classroom Hardware Feedback:</strong>
+        <p style="margin-top: 0.25rem;">
+          Every scan (success, late, duplicate, or rejected) triggers real-time 16&times;2 LCD updates on COM9.
+        </p>
+      </div>
+    </div>
+  </div>
+  {% endif %}
+
+  <!-- Student Attendance Roster for this Lecture -->
+  <div class="card">
+    <div style="padding: 1.25rem 1.5rem; border-bottom: 1px solid var(--surface-border); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem;">
+      <h2 style="font-size: 1.15rem; font-weight: 700; color: var(--neutral-900);">Lecture Attendance Roster</h2>
+      <div style="font-size: 0.85rem; color: var(--text-muted);">
+        Real-time sync active &bull; Audited corrections enabled
+      </div>
+    </div>
+
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Roll No</th>
+          <th>Student Name</th>
+          <th>Student ID</th>
+          <th>Status</th>
+          <th>Recorded At</th>
+          <th>Source</th>
+          <th>Correct</th>
+        </tr>
+      </thead>
+      <tbody id="rosterTbody">
+        {% for s in students %}
+        {% set att = att_map.get(s.student_id) %}
+        <tr id="row-{{ s.student_id }}">
+          <td><strong>#{{ s.roll_number or '-' }}</strong></td>
+          <td><strong>{{ s.name }}</strong></td>
+          <td><code>{{ s.student_id }}</code></td>
+          <td id="status-{{ s.student_id }}">
+            {% if att %}
+              {% if att.status == 'LATE' %}
+                <span class="role-badge" style="background: #fef3c7; color: #92400e; border: 1px solid #fde68a;">LATE</span>
+              {% elif att.status == 'PRESENT' %}
+                <span class="role-badge" style="background: #dcfce7; color: #166534; border: 1px solid #bbf7d0;">PRESENT (ON-TIME)</span>
+              {% else %}
+                <span class="role-badge" style="background: #fee2e2; color: #991b1b; border: 1px solid #fecaca;">{{ att.status }}</span>
+              {% endif %}
+            {% else %}
+              <span class="role-badge" style="background: #f1f5f9; color: #64748b; border: 1px solid #e2e8f0;">ABSENT</span>
+            {% endif %}
+          </td>
+          <td id="time-{{ s.student_id }}" style="font-size: 0.85rem; color: var(--neutral-600);">
+            {{ att.timestamp.strftime('%I:%M:%S %p') if att else '-' }}
+          </td>
+          <td style="font-size: 0.82rem; color: var(--text-muted);">
+            {{ att.source if att else '-' }}
+          </td>
+          <td>
+            <button type="button" class="btn btn-outline btn-sm" onclick="openCorrectionModal('{{ s.student_id }}', '{{ s.name }}', '{{ att.status if att else 'ABSENT' }}')">
+              Correct
+            </button>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Audited Correction Modal -->
+<div id="correctionModal" class="no-print" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 1000; align-items: center; justify-content: center; padding: 1rem;">
+  <div class="card" style="max-width: 440px; width: 100%; padding: 2rem; box-shadow: var(--shadow-lg);">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+      <h3 style="font-size: 1.2rem; font-weight: 700;">Audited Attendance Correction</h3>
+      <button type="button" onclick="closeCorrectionModal()" style="background: none; border: none; font-size: 1.5rem; cursor: pointer; color: var(--neutral-400);">&times;</button>
+    </div>
+
+    <form method="POST" action="{{ url_for('teacher.correct_attendance_route', lecture_id=lecture.id) }}">
+      <input type="hidden" id="corrStudentId" name="student_id" value="">
+
+      <div style="background: var(--neutral-50); padding: 0.75rem; border-radius: var(--radius-sm); margin-bottom: 1rem; border: 1px solid var(--neutral-200);">
+        <div style="font-size: 0.78rem; color: var(--text-muted); text-transform: uppercase;">Student</div>
+        <div id="corrStudentName" style="font-weight: 700; color: var(--neutral-900); font-size: 0.95rem;"></div>
+        <div style="font-size: 0.82rem; color: var(--neutral-600); margin-top: 0.2rem;">Current Status: <strong id="corrCurrentStatus"></strong></div>
+      </div>
+
+      <div class="form-group" style="margin-bottom: 1rem;">
+        <label for="corrNewStatus" style="display: block; font-weight: 600; font-size: 0.85rem; margin-bottom: 0.35rem;">New Status</label>
+        <select id="corrNewStatus" name="new_status" class="form-control" style="width: 100%; padding: 0.65rem 0.9rem;">
+          <option value="PRESENT">PRESENT (On-Time)</option>
+          <option value="LATE">LATE</option>
+          <option value="ABSENT">ABSENT</option>
+        </select>
+      </div>
+
+      <div class="form-group" style="margin-bottom: 1.25rem;">
+        <label for="corrReason" style="display: block; font-weight: 600; font-size: 0.85rem; margin-bottom: 0.35rem;">Mandatory Correction Reason</label>
+        <textarea id="corrReason" name="reason" class="form-control" placeholder="e.g. Student QR camera failed; verified physical presence in class" rows="3" required style="width: 100%; padding: 0.65rem 0.9rem; font-size: 0.88rem;"></textarea>
+      </div>
+
+      <div style="display: flex; justify-content: flex-end; gap: 0.75rem;">
+        <button type="button" class="btn btn-outline" onclick="closeCorrectionModal()">Cancel</button>
+        <button type="submit" class="btn btn-primary" style="font-weight: 700;">Save Audited Correction</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+const LECTURE_ID = {{ lecture.id }};
+const IS_ACTIVE = {{ 'true' if lecture.status == 'ACTIVE' else 'false' }};
+let attendanceStatus = "{{ lecture.attendance_status }}";
+const CLOSES_AT = new Date("{{ lecture.attendance_closes_at.isoformat() }}");
+let expiryModalShown = false;
+
+function formatCountdown(sec) {
+  if (sec <= 0) return "00:00";
+  const m = Math.floor(sec / 60);
+  const s = sec % 60;
+  return `${m < 10 ? '0' : ''}${m}:${s < 10 ? '0' : ''}${s}`;
+}
+
+function updateCountdownTick() {
+  if (attendanceStatus === "CLOSED") return;
+  const clockEl = document.getElementById('attendanceCountdownClock');
+  const bannerEl = document.getElementById('timerWarningBanner');
+  if (!clockEl) return;
+
+  const now = new Date();
+  const diffSec = Math.floor((CLOSES_AT - now) / 1000);
+
+  if (diffSec > 0) {
+    clockEl.innerText = formatCountdown(diffSec);
+    if (diffSec <= 60) {
+      clockEl.style.color = '#f59e0b';
+      if (bannerEl) {
+        bannerEl.style.display = 'block';
+        bannerEl.style.background = '#fef3c7';
+        bannerEl.style.color = '#92400e';
+        bannerEl.innerHTML = '⚠️ Less than 1 minute remains in the attendance window! Please wrap up student scanning.';
+      }
+    } else {
+      clockEl.style.color = '#38bdf8';
+      if (bannerEl) bannerEl.style.display = 'none';
+    }
+  } else {
+    clockEl.innerText = "00:00";
+    clockEl.style.color = '#ef4444';
+    if (bannerEl) {
+      bannerEl.style.display = 'block';
+      bannerEl.style.background = '#fee2e2';
+      bannerEl.style.color = '#991b1b';
+      bannerEl.innerHTML = '<strong>Attendance time has ended!</strong> Scans are no longer accepted. Please review or confirm closure.';
+    }
+
+    // Automatically show expiry confirmation dialog
+    if (!expiryModalShown && attendanceStatus !== "CLOSED") {
+      openExpiryModal();
+    }
+  }
+}
+
+function openExpiryModal() {
+  expiryModalShown = true;
+  const modal = document.getElementById('attendanceExpiryModal');
+  if (modal) modal.style.display = 'flex';
+}
+
+function reviewAttendanceModal() {
+  const modal = document.getElementById('attendanceExpiryModal');
+  if (modal) modal.style.display = 'none';
+  const bannerEl = document.getElementById('timerWarningBanner');
+  if (bannerEl) {
+    bannerEl.style.display = 'block';
+    bannerEl.style.background = '#fee2e2';
+    bannerEl.style.color = '#991b1b';
+    bannerEl.innerHTML = '<strong>Attendance time expired:</strong> Review attendance below. Click "Close Attendance Window" above to finalize.';
+  }
+}
+
+function showBanner(msg, type) {
+  const b = document.getElementById('scanResultBanner');
+  if (!b) return;
+  b.style.display = 'block';
+  b.innerText = msg;
+  if (type === 'success') {
+    b.style.background = '#dcfce7';
+    b.style.color = '#166534';
+  } else if (type === 'warning') {
+    b.style.background = '#fef3c7';
+    b.style.color = '#92400e';
+  } else {
+    b.style.background = '#fee2e2';
+    b.style.color = '#991b1b';
+  }
+}
+
+async function submitManualScan(e) {
+  e.preventDefault();
+  const input = document.getElementById('manualStudentId');
+  const studentId = input.value.trim();
+  if (!studentId) return;
+
+  try {
+    const res = await fetch('/api/attendance/mark', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ lecture_id: LECTURE_ID, student_id: studentId })
+    });
+    const data = await res.json();
+    if (res.status === 200) {
+      showBanner(data.message, 'success');
+      input.value = '';
+      pollStats();
+    } else if (res.status === 409) {
+      showBanner(data.message, 'warning');
+    } else {
+      showBanner(data.message || 'Error marking attendance', 'danger');
+    }
+  } catch (err) {
+    showBanner('Network error submitting attendance', 'danger');
+  }
+}
+
+async function onScanSuccess(decodedText) {
+  try {
+    const res = await fetch('/api/attendance/mark', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ lecture_id: LECTURE_ID, token: decodedText })
+    });
+    const data = await res.json();
+    if (res.status === 200) {
+      showBanner(data.message, 'success');
+      pollStats();
+    } else if (res.status === 409) {
+      showBanner(data.message, 'warning');
+    } else {
+      showBanner(data.message || 'Invalid QR Scan', 'danger');
+    }
+  } catch (e) {
+    showBanner('Network error during scan processing', 'danger');
+  }
+}
+
+// Live polling stats every 3 seconds when active
+async function pollStats() {
+  try {
+    const res = await fetch(`/teacher/api/lectures/${LECTURE_ID}/stats`);
+    const data = await res.json();
+    document.getElementById('kpiPresent').innerText = data.present_count;
+    document.getElementById('kpiLate').innerText = data.late_count;
+    document.getElementById('kpiAbsent').innerText = data.absent_count;
+    document.getElementById('kpiPct').innerText = data.attendance_pct + '%';
+
+    // Update modal counts as well
+    const modalP = document.getElementById('modalPresentCount');
+    const modalA = document.getElementById('modalAbsentCount');
+    if (modalP) modalP.innerText = data.present_count;
+    if (modalA) modalA.innerText = data.absent_count;
+
+    // Synchronize attendance status
+    if (data.attendance_status) {
+      attendanceStatus = data.attendance_status;
+      const badge = document.getElementById('attendanceStatusBadge');
+      const desc = document.getElementById('attendanceStatusDesc');
+      if (attendanceStatus === "CLOSED") {
+        if (badge) {
+          badge.className = "role-badge";
+          badge.style.background = "#f1f5f9";
+          badge.style.color = "#475569";
+          badge.style.border = "1px solid #cbd5e1";
+          badge.innerText = "ATTENDANCE CLOSED • LECTURE IN PROGRESS";
+        }
+        if (desc) {
+          desc.innerText = "Attendance collection confirmed closed. Lecture remains in progress.";
+        }
+        const clock = document.getElementById('attendanceCountdownClock');
+        if (clock) clock.innerText = "CLOSED";
+      } else if (data.is_attendance_expired) {
+        if (badge) {
+          badge.style.background = "#fee2e2";
+          badge.style.color = "#991b1b";
+          badge.style.border = "1px solid #fca5a5";
+          badge.innerText = "ATTENDANCE TIME EXPIRED";
+        }
+      }
+    }
+
+    // Update roster rows
+    if (data.records) {
+      data.records.forEach(r => {
+        const statusEl = document.getElementById(`status-${r.student_id}`);
+        const timeEl = document.getElementById(`time-${r.student_id}`);
+        if (statusEl) {
+          if (r.status === 'LATE') {
+            statusEl.innerHTML = '<span class="role-badge" style="background:#fef3c7;color:#92400e;border:1px solid #fde68a;">LATE</span>';
+          } else if (r.status === 'PRESENT') {
+            statusEl.innerHTML = '<span class="role-badge" style="background:#dcfce7;color:#166534;border:1px solid #bbf7d0;">PRESENT (ON-TIME)</span>';
+          }
+        }
+        if (timeEl) {
+          timeEl.innerText = r.time;
+        }
+      });
+    }
+  } catch (err) {}
+}
+
+if (IS_ACTIVE) {
+  // 1-Hz countdown tick
+  setInterval(updateCountdownTick, 1000);
+  updateCountdownTick();
+
+  // 3-second live stats poll
+  setInterval(pollStats, 3000);
+
+  // Initialize html5-qrcode scanner
+  window.addEventListener('DOMContentLoaded', () => {
+    if (document.getElementById('qr-reader')) {
+      const html5QrcodeScanner = new Html5QrcodeScanner(
+        "qr-reader",
+        { fps: 10, qrbox: { width: 220, height: 220 } },
+        false
+      );
+      html5QrcodeScanner.render(onScanSuccess, (err) => {});
+    }
+  });
+}
+
+function openCorrectionModal(studentId, studentName, currentStatus) {
+  document.getElementById('corrStudentId').value = studentId;
+  document.getElementById('corrStudentName').innerText = `${studentName} (${studentId})`;
+  document.getElementById('corrCurrentStatus').innerText = currentStatus;
+  document.getElementById('correctionModal').style.display = 'flex';
+}
+function closeCorrectionModal() {
+  document.getElementById('correctionModal').style.display = 'none';
+}
+</script>
+{% endblock %}

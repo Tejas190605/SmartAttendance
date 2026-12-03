@@ -1,0 +1,207 @@
+{% extends "base.html" %}
+
+{% block title %}QR Attendance Scanner &bull; Smart Attendance{% endblock %}
+
+{% block extra_head %}
+<!-- HTML5 QR Code scanning library -->
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+{% endblock %}
+
+{% block content %}
+<div class="scanner-container">
+
+  <!-- Top Status & Active Lecture Header -->
+  <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem; flex-wrap: wrap; gap: 0.5rem;">
+    <div>
+      <h1 style="font-size: 1.4rem; font-weight: 800; color: var(--neutral-900); margin: 0; line-height: 1.2;">
+        Attendance Scanner
+      </h1>
+      <p style="font-size: 0.85rem; color: var(--text-muted); margin: 0.15rem 0 0 0;">
+        Fast mobile camera scanner with real-time hardware feedback
+      </p>
+    </div>
+    <div>
+      <span class="nav-hardware-pill {% if lcd_status.connected %}online{% else %}offline{% endif %}" title="Classroom LCD Screen">
+        <span class="status-indicator-dot"></span>
+        LCD: {% if lcd_status.connected %}{{ lcd_status.configured_port }} (Online){% else %}Offline{% endif %}
+      </span>
+    </div>
+  </div>
+
+  <!-- Active Lecture Context Banner -->
+  {% if active_lecture %}
+  <div class="scanner-lecture-banner" id="activeLectureBanner" data-lecture-id="{{ active_lecture.id }}">
+    <div class="scanner-lecture-header">
+      <div class="scanner-lecture-title">
+        {{ active_lecture.assignment.academic_class.name }} &bull; {{ active_lecture.assignment.subject.code }}
+      </div>
+      <div class="scanner-lecture-badges">
+        <span class="scanner-pulse-pill">
+          <span class="scanner-pulse-dot"></span> Live Lecture
+        </span>
+        <span class="role-badge" style="background: #f8fafc; color: #475569; border: 1px solid #cbd5e1; font-size: 0.75rem;">
+          Late: &gt;{{ active_lecture.late_threshold_minutes }}m
+        </span>
+      </div>
+    </div>
+    <div style="font-size: 0.88rem; font-weight: 600; color: var(--neutral-800); margin-bottom: 0.35rem;">
+      {{ active_lecture.assignment.subject.name }}{% if active_lecture.topic %} &mdash; <span style="font-weight: 400; color: var(--text-muted);">{{ active_lecture.topic }}</span>{% endif %}
+    </div>
+    <div class="scanner-lecture-meta">
+      <span>Teacher: <strong>{{ active_lecture.assignment.teacher.name }}</strong></span>
+      <span id="liveAttendanceCounter">
+        Present: <strong>{{ active_lecture.attendances|length }}</strong> / {{ active_lecture.assignment.academic_class.students|length }}
+      </span>
+    </div>
+  </div>
+  {% else %}
+  <div class="scanner-lecture-banner" style="border-left-color: var(--neutral-400);">
+    <div class="scanner-lecture-header">
+      <div class="scanner-lecture-title" style="font-size: 0.95rem; color: var(--neutral-700);">
+        General Attendance Mode
+      </div>
+      <span class="role-badge" style="background: #f1f5f9; color: #64748b; font-size: 0.75rem;">
+        Standalone Scan
+      </span>
+    </div>
+    <p style="font-size: 0.82rem; color: var(--text-muted); margin: 0;">
+      No active lecture session running. Scans will be logged as general campus attendance.
+      {% if user and user.role == 'TEACHER' %}
+      <a href="{{ url_for('teacher.dashboard') }}" style="color: var(--primary); font-weight: 600; margin-left: 0.35rem;">Start a Lecture &rarr;</a>
+      {% endif %}
+    </p>
+  </div>
+  {% endif %}
+
+  <!-- Camera Action Controls -->
+  <div class="scanner-controls">
+    <button type="button" id="btnStartScan" class="btn btn-primary scanner-btn-main">
+      <svg width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z" />
+      </svg>
+      <span>Start Camera &amp; Scan</span>
+    </button>
+
+    <button type="button" id="btnStopScan" class="scanner-btn-stop" style="display: none;">
+      <svg width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 10a1 1 0 011-1h4a1 1 0 011 1v4a1 1 0 01-1 1h-4a1 1 0 01-1-1v-4z" />
+      </svg>
+      <span>Stop Camera</span>
+    </button>
+
+    <button type="button" id="btnSwitchCamera" class="btn btn-outline" style="min-height: 48px; padding: 0 0.85rem; display: none;" title="Switch Camera">
+      <svg width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+      </svg>
+    </button>
+  </div>
+
+  <!-- Camera Viewport Card -->
+  <div class="scanner-viewport-card">
+    <!-- Idle state when camera is off -->
+    <div id="scannerIdleState" class="scanner-idle-state">
+      <svg class="scanner-idle-icon" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z" />
+      </svg>
+      <div class="scanner-idle-title">Camera is Inactive</div>
+      <div class="scanner-idle-desc">
+        Tap <strong>Start Camera &amp; Scan</strong> above to activate your device's camera for attendance marking.
+      </div>
+    </div>
+
+    <!-- Active Video Stream Viewport -->
+    <div id="scannerActiveState" style="display: none; position: relative;">
+      <div id="reader"></div>
+
+      <!-- Aiming Reticle with Corner Targets -->
+      <div class="scanner-aiming-reticle">
+        <div class="reticle-corner tl"></div>
+        <div class="reticle-corner tr"></div>
+        <div class="reticle-corner bl"></div>
+        <div class="reticle-corner br"></div>
+        <div class="reticle-guide-text">Align student QR code inside frame</div>
+      </div>
+    </div>
+
+    <!-- Cooldown & Processing Bar -->
+    <div id="cooldownIndicator" style="display: none; position: absolute; top: 12px; right: 12px; background: rgba(15, 23, 42, 0.9); color: #facc15; font-size: 0.78rem; font-weight: 700; padding: 0.3rem 0.75rem; border-radius: 9999px; box-shadow: var(--shadow-sm); z-index: 10;">
+      Processing &bull; Please wait...
+    </div>
+  </div>
+
+  <!-- Browser Security / Camera Notice Banner (If HTTP or denied) -->
+  <div id="cameraNotice"></div>
+
+  <!-- Real-time Attendance Result Feedback Box -->
+  <div id="scanResultBox" class="scanner-status-box">
+    <div class="scanner-status-header">
+      <span id="scanResultIcon" class="scanner-status-icon"></span>
+      <h3 id="scanResultTitle" class="scanner-status-title"></h3>
+    </div>
+    <p id="scanResultMessage" class="scanner-status-message"></p>
+    <div id="scanResultDetails" class="scanner-status-details" style="display: none;"></div>
+  </div>
+
+  <!-- Collapsible Manual Student ID Fallback -->
+  <details class="scanner-manual-details" id="manualDetailsAccordion">
+    <summary class="scanner-manual-summary">
+      <span>Can't scan? Enter Student ID</span>
+      <span style="font-size: 0.85rem; color: var(--text-muted); font-weight: 500;">Keyboard Fallback &darr;</span>
+    </summary>
+    <div class="scanner-manual-body">
+      <p style="font-size: 0.85rem; color: var(--text-muted); margin-top: 0; margin-bottom: 0.75rem;">
+        If camera permission is unavailable or a physical badge is damaged, enter the Student ID manually:
+      </p>
+      <form id="manualAttendanceForm" novalidate>
+        <div style="margin-bottom: 0.65rem;">
+          <input
+            type="text"
+            id="manualStudentId"
+            class="form-control scanner-manual-input"
+            placeholder="e.g. STU-101 or DEMO-STU-010"
+            required
+            autocomplete="off"
+            autocapitalize="characters"
+          >
+          <div id="manualInputError" style="display: none; color: #dc2626; font-size: 0.8rem; font-weight: 600; margin-top: 0.25rem;">
+            Please enter a valid Student ID.
+          </div>
+        </div>
+        <button type="submit" id="btnManualSubmit" class="btn btn-primary scanner-manual-btn">
+          Mark Attendance &rarr;
+        </button>
+      </form>
+    </div>
+  </details>
+
+  <!-- Mobile Setup Helper Accordion (Collapsible at bottom) -->
+  <details style="background: var(--neutral-50); border: 1px dashed var(--neutral-300); border-radius: var(--radius-md); padding: 0.75rem 1rem; font-size: 0.82rem; color: var(--neutral-700); margin-top: 1rem;">
+    <summary style="font-weight: 700; cursor: pointer; color: var(--neutral-800);">
+      📱 Mobile HTTPS Access &amp; Camera Troubleshooting &darr;
+    </summary>
+    <div style="margin-top: 0.75rem; line-height: 1.6;">
+      <p style="margin: 0 0 0.5rem 0;">
+        Modern mobile browsers (Chrome on Android, Safari on iOS) strictly require <strong>HTTPS</strong> to enable camera hardware.
+      </p>
+      <ol style="margin-left: 1.25rem; margin-bottom: 0.75rem; padding-left: 0;">
+        <li>Connect phone and laptop to the same Wi-Fi network.</li>
+        <li>Launch the Flask app with HTTPS: <code>python run.py --https</code></li>
+        <li>Open phone browser: <code>https://&lt;LAPTOP-LAN-IP&gt;:5000/scan</code></li>
+        <li>Allow camera access when prompted by the mobile browser.</li>
+      </ol>
+      <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+        <a href="/ca.crt" class="btn btn-outline btn-sm" style="font-size: 0.78rem;">Download Local Root CA (ca.crt)</a>
+        <a href="{{ url_for('main.settings') }}" class="btn btn-outline btn-sm" style="font-size: 0.78rem;">View Diagnostics &amp; IP</a>
+      </div>
+    </div>
+  </details>
+
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="{{ url_for('static', filename='js/scanner.js') }}"></script>
+{% endblock %}

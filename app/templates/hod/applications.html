@@ -1,0 +1,172 @@
+{% extends "base.html" %}
+
+{% block title %}Medical &amp; Leave Certificate Applications &bull; HOD &bull; Smart Attendance{% endblock %}
+
+{% block content %}
+<div class="dashboard-container">
+  <!-- Header -->
+  <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem; flex-wrap: wrap; gap: 1rem;">
+    <div>
+      <div style="font-size: 0.88rem; color: var(--text-muted); margin-bottom: 0.25rem;">
+        <a href="{{ url_for('hod.dashboard') }}" style="color: var(--primary); text-decoration: none;">&larr; HOD Dashboard</a>
+        <span> / </span>
+        <span>Certificate Applications</span>
+      </div>
+      <h1 style="font-size: 1.6rem; font-weight: 800; color: var(--neutral-900);">Medical &amp; Leave Certificate Reviews</h1>
+    </div>
+
+    <!-- Status Filter Buttons -->
+    <div style="display: flex; gap: 0.4rem;" class="no-print">
+      <a href="{{ url_for('hod.list_applications', status='PENDING') }}" class="btn {% if status_filter == 'PENDING' %}btn-primary{% else %}btn-outline{% endif %} btn-sm">Pending Review</a>
+      <a href="{{ url_for('hod.list_applications', status='APPROVED') }}" class="btn {% if status_filter == 'APPROVED' %}btn-primary{% else %}btn-outline{% endif %} btn-sm">Approved</a>
+      <a href="{{ url_for('hod.list_applications', status='REJECTED') }}" class="btn {% if status_filter == 'REJECTED' %}btn-primary{% else %}btn-outline{% endif %} btn-sm">Rejected</a>
+      <a href="{{ url_for('hod.list_applications', status='ALL') }}" class="btn {% if status_filter == 'ALL' %}btn-primary{% else %}btn-outline{% endif %} btn-sm">All</a>
+    </div>
+  </div>
+
+  <!-- Applications Table Card -->
+  <div class="card" style="overflow: hidden; box-shadow: var(--shadow-sm);">
+    <div style="padding: 1.25rem 1.5rem; background: #ffffff; border-bottom: 1px solid var(--neutral-200); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem;">
+      <div>
+        <h2 style="font-size: 1.2rem; font-weight: 800; color: var(--neutral-900);">
+          Submitted Applications Roster ({{ applications|length }})
+        </h2>
+        <p style="font-size: 0.85rem; color: var(--text-muted); margin-top: 0.15rem;">
+          Showing applications with status: <strong>{{ status_filter }}</strong>
+        </p>
+      </div>
+    </div>
+
+    <div class="table-responsive">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th style="width: 150px;">Ref No</th>
+            <th style="min-width: 180px;">Student</th>
+            <th style="width: 140px;">Category</th>
+            <th style="width: 190px;">Leave Period</th>
+            <th style="min-width: 220px;">Reason / Explanation</th>
+            <th style="width: 130px; text-align: center;">Certificate</th>
+            <th style="width: 140px; text-align: center;">Status</th>
+            <th style="width: 110px; text-align: center;">Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for app in applications %}
+          <tr>
+            <td>
+              <span class="id-pill" style="font-weight: 700;">{{ app.reference_no }}</span>
+            </td>
+            <td>
+              <div class="student-name-cell">{{ app.student.name if app.student else 'Unknown' }}</div>
+              <div style="font-size: 0.82rem; color: var(--text-muted); margin-top: 0.15rem;">
+                {{ app.student_id }} &bull; Roll #{{ app.student.roll_number or '-' }}
+              </div>
+            </td>
+            <td>
+              <span style="font-size: 0.82rem; font-weight: 700; color: #334155; background: #f1f5f9; padding: 3px 8px; border-radius: 4px; border: 1px solid #cbd5e1; display: inline-block;">
+                {{ app.category.replace('_', ' ') }}
+              </span>
+            </td>
+            <td>
+              <strong style="color: var(--neutral-900);">{{ app.start_date }}</strong>
+              <span style="color: var(--neutral-500); font-size: 0.85rem;">to</span>
+              <strong style="color: var(--neutral-900);">{{ app.end_date }}</strong>
+            </td>
+            <td style="max-width: 250px; font-size: 0.88rem; color: var(--neutral-800); line-height: 1.45;">
+              {{ app.reason }}
+              {% if app.review_remarks %}
+                <div style="margin-top: 0.35rem; font-size: 0.8rem; color: #b45309; background: #fffbeb; padding: 4px 8px; border-radius: 4px; border: 1px solid #fde68a;">
+                  <strong>HOD Remark:</strong> {{ app.review_remarks }}
+                </div>
+              {% endif %}
+            </td>
+            <td style="text-align: center;">
+              {% if app.attachment_filename %}
+                <a href="{{ url_for('hod.download_document', app_id=app.id) }}" class="btn btn-outline btn-sm" target="_blank" style="font-size: 0.82rem;">
+                  📄 View PDF
+                </a>
+              {% else %}
+                <span style="color: var(--text-muted); font-size: 0.82rem;">No file</span>
+              {% endif %}
+            </td>
+            <td style="text-align: center;">
+              {% if app.status == 'PENDING' %}
+                <span class="status-pill pending">⏳ Pending Review</span>
+              {% elif app.status == 'APPROVED' %}
+                <span class="status-pill satisfactory">✓ Approved</span>
+              {% else %}
+                <span class="status-pill defaulter">✕ Rejected</span>
+              {% endif %}
+            </td>
+            <td style="text-align: center;">
+              {% if app.status == 'PENDING' %}
+                <button type="button" class="btn btn-primary btn-sm" onclick="openReviewModal('{{ app.id }}', '{{ app.reference_no }}', '{{ app.student.name if app.student else app.student_id }}')">
+                  Review &rarr;
+                </button>
+              {% else %}
+                <span style="font-size: 0.82rem; color: var(--neutral-400); font-weight: 500;">Reviewed</span>
+              {% endif %}
+            </td>
+          </tr>
+          {% else %}
+          <tr>
+            <td colspan="8" style="text-align: center; padding: 3rem; color: var(--text-muted);">
+              No applications found matching status '{{ status_filter }}'.
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- Review Modal -->
+<div id="reviewModal" class="no-print" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 1000; align-items: center; justify-content: center; padding: 1rem;">
+  <div class="card" style="max-width: 460px; width: 100%; padding: 2rem; box-shadow: var(--shadow-lg);">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.25rem;">
+      <h3 style="font-size: 1.25rem; font-weight: 700;">Review Application</h3>
+      <button type="button" onclick="closeReviewModal()" style="background: none; border: none; font-size: 1.5rem; cursor: pointer; color: var(--neutral-400);">&times;</button>
+    </div>
+
+    <form id="reviewForm" method="POST" action="">
+      <div style="background: var(--neutral-50); padding: 0.85rem; border-radius: var(--radius-sm); margin-bottom: 1.25rem; border: 1px solid var(--neutral-200);">
+        <div style="font-size: 0.78rem; color: var(--text-muted); text-transform: uppercase;">Application Reference</div>
+        <div id="modalAppRef" style="font-weight: 800; color: var(--neutral-900); font-size: 1.05rem;"></div>
+        <div id="modalStudent" style="font-size: 0.85rem; color: var(--neutral-600); margin-top: 0.2rem;"></div>
+      </div>
+
+      <div class="form-group" style="margin-bottom: 1.25rem;">
+        <label for="decision" style="display: block; font-weight: 600; font-size: 0.88rem; margin-bottom: 0.4rem;">Official Decision</label>
+        <select id="decision" name="decision" class="form-control" required style="width: 100%; padding: 0.7rem 0.9rem;">
+          <option value="APPROVED">APPROVE (Grant Attendance Exemption Credit)</option>
+          <option value="REJECTED">REJECT (Insufficient Evidence / Invalid Dates)</option>
+        </select>
+      </div>
+
+      <div class="form-group" style="margin-bottom: 1.5rem;">
+        <label for="remarks" style="display: block; font-weight: 600; font-size: 0.88rem; margin-bottom: 0.4rem;">Mandatory Review Remarks</label>
+        <textarea id="remarks" name="remarks" class="form-control" rows="3" required placeholder="e.g. Hospital certificate verified by medical officer. 3 lectures exempted." style="width: 100%; padding: 0.7rem 0.9rem; font-size: 0.88rem;"></textarea>
+      </div>
+
+      <div style="display: flex; justify-content: flex-end; gap: 0.75rem;">
+        <button type="button" class="btn btn-outline" onclick="closeReviewModal()">Cancel</button>
+        <button type="submit" class="btn btn-primary" style="font-weight: 700;">Submit Decision</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+function openReviewModal(appId, appRef, studentName) {
+  document.getElementById('modalAppRef').innerText = appRef;
+  document.getElementById('modalStudent').innerText = 'Submitted by ' + studentName;
+  document.getElementById('reviewForm').action = '/hod/applications/' + appId + '/review';
+  document.getElementById('reviewModal').style.display = 'flex';
+}
+function closeReviewModal() {
+  document.getElementById('reviewModal').style.display = 'none';
+}
+</script>
+{% endblock %}

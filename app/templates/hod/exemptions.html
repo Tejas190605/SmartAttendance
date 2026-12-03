@@ -1,0 +1,134 @@
+{% extends "base.html" %}
+
+{% block title %}Manual Defaulter Exemptions &bull; HOD &bull; Smart Attendance{% endblock %}
+
+{% block content %}
+<div class="dashboard-container">
+  <div style="margin-bottom: 1.5rem;">
+    <div style="font-size: 0.88rem; color: var(--text-muted); margin-bottom: 0.25rem;">
+      <a href="{{ url_for('hod.dashboard') }}" style="color: var(--primary); text-decoration: none;">&larr; HOD Dashboard</a>
+      <span> / </span>
+      <span>Manual Exemptions</span>
+    </div>
+    <h1 style="font-size: 1.6rem; font-weight: 800; color: var(--neutral-900);">Manual Attendance Exemptions &amp; Overrides</h1>
+    <p style="color: var(--text-muted); font-size: 0.9rem;">
+      Grant or revoke attendance exemption credits with mandatory audit reasons. All changes are permanently recorded in the institutional audit log.
+    </p>
+  </div>
+
+  <div style="display: grid; grid-template-columns: 1fr 1.6fr; gap: 1.5rem; align-items: start;">
+    <!-- Form Card -->
+    <div class="card" style="padding: 1.5rem;">
+      <h2 style="font-size: 1.15rem; font-weight: 700; margin-bottom: 1rem;">Grant / Revoke Exemption</h2>
+
+      <form method="POST" action="{{ url_for('hod.manual_exemptions') }}">
+        <div class="form-group" style="margin-bottom: 1rem;">
+          <label for="student_id" style="display: block; font-weight: 600; font-size: 0.85rem; margin-bottom: 0.35rem;">Student</label>
+          <select id="student_id" name="student_id" class="form-control" required style="width: 100%; padding: 0.65rem 0.85rem;">
+            <option value="">Select Student...</option>
+            {% for s in students %}
+            <option value="{{ s.student_id }}">
+              Roll #{{ s.roll_number or '-' }} &bull; {{ s.name }} ({{ s.student_id }})
+            </option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="form-group" style="margin-bottom: 1rem;">
+          <label for="subject_id" style="display: block; font-weight: 600; font-size: 0.85rem; margin-bottom: 0.35rem;">Subject Scope</label>
+          <select id="subject_id" name="subject_id" class="form-control" style="width: 100%; padding: 0.65rem 0.85rem;">
+            <option value="">All Subjects (Department Wide)</option>
+            {% for subj in subjects %}
+            <option value="{{ subj.id }}">{{ subj.code }} - {{ subj.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin-bottom: 1rem;">
+          <div>
+            <label for="action" style="display: block; font-weight: 600; font-size: 0.85rem; margin-bottom: 0.35rem;">Action</label>
+            <select id="action" name="action" class="form-control" style="width: 100%; padding: 0.65rem 0.85rem;">
+              <option value="GRANT">GRANT Credit</option>
+              <option value="REVOKE">REVOKE Credit</option>
+            </select>
+          </div>
+          <div>
+            <label for="lectures_count" style="display: block; font-weight: 600; font-size: 0.85rem; margin-bottom: 0.35rem;">Lecture Count</label>
+            <input type="number" id="lectures_count" name="lectures_count" class="form-control" value="1" min="1" max="50" required style="width: 100%; padding: 0.65rem 0.85rem;">
+          </div>
+        </div>
+
+        <div class="form-group" style="margin-bottom: 1.25rem;">
+          <label for="reason" style="display: block; font-weight: 600; font-size: 0.85rem; margin-bottom: 0.35rem;">Mandatory Audit Reason</label>
+          <textarea id="reason" name="reason" class="form-control" rows="3" required placeholder="e.g. Represented university at state sports championship on approved duty." style="width: 100%; padding: 0.65rem 0.85rem; font-size: 0.88rem;"></textarea>
+        </div>
+
+        <button type="submit" class="btn btn-primary" style="width: 100%; padding: 0.75rem; font-weight: 700;">
+          Save Audited Exemption
+        </button>
+      </form>
+    </div>
+
+    <!-- Audit Log Table Card -->
+    <div class="card" style="overflow: hidden; box-shadow: var(--shadow-sm);">
+      <div style="padding: 1.25rem 1.5rem; background: #ffffff; border-bottom: 1px solid var(--neutral-200); display: flex; justify-content: space-between; align-items: center;">
+        <div>
+          <h2 style="font-size: 1.15rem; font-weight: 800; color: var(--neutral-900);">Exemption Audit Log</h2>
+          <p style="font-size: 0.85rem; color: var(--text-muted); margin-top: 0.15rem;">Permanent log of administrative adjustments.</p>
+        </div>
+        <span class="id-pill" style="font-weight: 600;">{{ audit_logs|length }} logs</span>
+      </div>
+
+      <div class="table-responsive">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th style="width: 130px;">Date</th>
+              <th style="min-width: 160px;">Student</th>
+              <th style="width: 110px; text-align: center;">Action</th>
+              <th style="width: 80px; text-align: center;">Count</th>
+              <th style="min-width: 180px;">Reason</th>
+              <th style="width: 130px;">Authorized By</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for log in audit_logs %}
+            <tr>
+              <td>
+                <strong style="color: var(--neutral-900);">{{ log.timestamp.strftime('%b %d, %Y') }}</strong>
+              </td>
+              <td>
+                <div class="student-name-cell">{{ log.student.name if log.student else log.student_id }}</div>
+                <div style="font-size: 0.78rem; color: var(--text-muted);">{{ log.student_id }}</div>
+              </td>
+              <td style="text-align: center;">
+                {% if log.action == 'GRANT' %}
+                  <span class="status-pill satisfactory">✓ GRANT</span>
+                {% else %}
+                  <span class="status-pill defaulter">✕ REVOKE</span>
+                {% endif %}
+              </td>
+              <td style="text-align: center;">
+                <strong style="color: var(--neutral-900); font-size: 1rem;">{{ log.lectures_count }}</strong>
+              </td>
+              <td style="font-size: 0.86rem; color: var(--neutral-800); line-height: 1.4;">
+                {{ log.reason }}
+              </td>
+              <td style="font-size: 0.85rem; font-weight: 600; color: var(--neutral-700);">
+                {{ log.granted_by.name if log.granted_by else 'HOD' }}
+              </td>
+            </tr>
+            {% else %}
+            <tr>
+              <td colspan="6" style="text-align: center; padding: 2.5rem; color: var(--text-muted);">
+                No manual exemptions recorded.
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

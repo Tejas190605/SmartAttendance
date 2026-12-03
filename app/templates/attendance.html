@@ -1,0 +1,106 @@
+{% extends "base.html" %}
+
+{% block title %}Attendance Log &bull; Smart Attendance{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Attendance History</h1>
+    <p class="page-subtitle">View, search, and export attendance records</p>
+  </div>
+  <div>
+    <a href="{{ url_for('main.attendance_export', date=date_filter) }}" class="btn btn-success">
+      Export as CSV
+    </a>
+  </div>
+</div>
+
+<!-- Filters Card -->
+<div class="card">
+  <div class="card-body" style="padding: 1rem 1.25rem;">
+    <form method="GET" action="{{ url_for('main.attendance_history') }}" style="display: flex; gap: 0.85rem; flex-wrap: wrap; align-items: flex-end;">
+      <div style="flex: 1; min-width: 180px;">
+        <label for="date" class="form-label">Filter by Date</label>
+        <input
+          type="date"
+          id="date"
+          name="date"
+          class="form-control"
+          value="{{ date_filter }}"
+        >
+      </div>
+
+      <div style="flex: 2; min-width: 220px;">
+        <label for="q" class="form-label">Search Query</label>
+        <input
+          type="text"
+          id="q"
+          name="q"
+          class="form-control"
+          placeholder="Search by student ID, name, or department..."
+          value="{{ search_q }}"
+        >
+      </div>
+
+      <div>
+        <button type="submit" class="btn btn-primary">Filter Records</button>
+        <a href="{{ url_for('main.attendance_history', date='') }}" class="btn btn-secondary">Show All</a>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Attendance Records Table -->
+<div class="card">
+  <div class="card-header">
+    <h2 class="card-title">Attendance Records ({{ records|length }})</h2>
+    {% if date_filter %}
+      <span class="badge badge-secondary">Date: {{ date_filter }}</span>
+    {% else %}
+      <span class="badge badge-secondary">All Recorded Dates</span>
+    {% endif %}
+  </div>
+  <div class="table-responsive">
+    <table class="table">
+      <thead>
+        <tr>
+          <th>Record ID</th>
+          <th>Date</th>
+          <th>Time (UTC)</th>
+          <th>Student ID</th>
+          <th>Student Name</th>
+          <th>Department</th>
+          <th>Status</th>
+          <th>Method</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% if records %}
+          {% for r in records %}
+            <tr>
+              <td><code>#{{ r.id }}</code></td>
+              <td><strong>{{ r.attendance_date }}</strong></td>
+              <td><small class="text-muted">{% if r.timestamp is string %}{{ r.timestamp.split(' ')[1] if ' ' in r.timestamp else r.timestamp }}{% elif r.timestamp %}{{ r.timestamp.strftime('%H:%M:%S') }}{% endif %}</small></td>
+              <td><code>{{ r.student_id }}</code></td>
+              <td><strong>{{ r.student_name if r.student_name is defined else (r.student.name if r.student else '') }}</strong></td>
+              <td>{{ (r.department if r.department is defined else (r.student.department if r.student else '—')) or '—' }}</td>
+              <td><span class="badge badge-success">{{ r.status }}</span></td>
+              <td>
+                <span class="badge {% if r.source == 'QR_SCAN' %}badge-secondary{% else %}badge-warning{% endif %}">
+                  {{ r.source }}
+                </span>
+              </td>
+            </tr>
+          {% endfor %}
+        {% else %}
+          <tr>
+            <td colspan="8" style="text-align: center; padding: 2.5rem; color: var(--text-muted);">
+              No attendance records found matching your criteria.
+            </td>
+          </tr>
+        {% endif %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

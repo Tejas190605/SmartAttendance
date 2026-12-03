@@ -1,0 +1,102 @@
+{% extends "base.html" %}
+
+{% block title %}Attendance Recovery Calculator &bull; Student Portal{% endblock %}
+
+{% block content %}
+<div class="dashboard-container">
+  <div style="margin-bottom: 1.5rem;">
+    <div style="font-size: 0.88rem; color: var(--text-muted); margin-bottom: 0.25rem;">
+      <a href="{{ url_for('student.dashboard') }}" style="color: var(--primary); text-decoration: none;">&larr; Student Dashboard</a>
+      <span> / </span>
+      <span>Recovery Calculator</span>
+    </div>
+    <h1 style="font-size: 1.6rem; font-weight: 800; color: var(--neutral-900);">Attendance Recovery Calculator</h1>
+    <p style="color: var(--text-muted); font-size: 0.9rem;">
+      Mathematically determines the exact minimum consecutive lectures you must attend to achieve your target percentage before the deadline.
+    </p>
+  </div>
+
+  <!-- Interactive Controls Card -->
+  <div class="card" style="padding: 1.5rem; margin-bottom: 2rem; background: var(--neutral-50);">
+    <form method="GET" action="{{ url_for('student.recovery_calculator') }}" style="display: flex; gap: 1rem; align-items: flex-end; flex-wrap: wrap;">
+      <div style="flex: 1; min-width: 200px;">
+        <label for="target" style="display: block; font-weight: 600; font-size: 0.85rem; margin-bottom: 0.35rem;">
+          Target Required Percentage (%)
+        </label>
+        <input type="number" id="target" name="target" value="{{ target_pct }}" step="0.5" min="50" max="99.9" class="form-control" style="width: 100%; padding: 0.65rem 0.9rem;">
+      </div>
+
+      <div style="flex: 1; min-width: 220px;">
+        <label for="future" style="display: block; font-weight: 600; font-size: 0.85rem; margin-bottom: 0.35rem;">
+          Lectures Remaining Before Deadline (Optional)
+        </label>
+        <input type="number" id="future" name="future" value="{{ future_lectures or '' }}" min="1" max="100" placeholder="e.g. 15" class="form-control" style="width: 100%; padding: 0.65rem 0.9rem;">
+      </div>
+
+      <div>
+        <button type="submit" class="btn btn-primary" style="padding: 0.65rem 1.25rem; font-weight: 700;">Recalculate Recovery</button>
+      </div>
+    </form>
+    <div style="font-size: 0.8rem; color: var(--text-muted); margin-top: 0.75rem;">
+      Formula applied: <code>(Attended + x) / (Total + x) &ge; Target%</code> derived as <code>x &ge; ceil((Target &times; Total - 100 &times; Attended) / (100 - Target))</code>.
+    </div>
+  </div>
+
+  <!-- Recovery Cards for Each Subject -->
+  <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 1.5rem;">
+    {% for item in plans %}
+    {% set subj = item.subject %}
+    {% set plan = item.plan %}
+    <div class="card" style="padding: 1.75rem; border-top: 4px solid {% if plan.already_qualified %}var(--success){% elif plan.is_recoverable %}var(--warning){% else %}var(--danger){% endif %};">
+      <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 0.5rem;">
+        <span style="font-size: 0.8rem; font-weight: 700; color: var(--primary); background: var(--primary-light); padding: 0.2rem 0.6rem; border-radius: 6px;">
+          {{ subj.code }}
+        </span>
+        <span style="font-weight: 800; font-size: 1.2rem; color: {% if plan.already_qualified %}var(--success){% elif plan.is_recoverable %}var(--warning){% else %}var(--danger){% endif %};">
+          {{ plan.current_attendance_pct }}%
+        </span>
+      </div>
+
+      <h3 style="font-size: 1.2rem; font-weight: 800; color: var(--neutral-900); margin-bottom: 0.25rem;">
+        {{ subj.name }}
+      </h3>
+      <p style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 1.25rem;">
+        Attended: <strong>{{ item.attended }}</strong> / <strong>{{ item.total }}</strong> conducted lectures
+      </p>
+
+      <!-- Recovery Requirement Block -->
+      <div style="background: var(--neutral-50); padding: 1rem; border-radius: var(--radius-sm); margin-bottom: 1.25rem; border: 1px solid var(--neutral-200);">
+        {% if plan.already_qualified %}
+          <div style="display: flex; align-items: center; gap: 0.5rem; color: var(--success); font-weight: 700; font-size: 0.95rem;">
+            &check; Already Qualified
+          </div>
+          <div style="font-size: 0.85rem; color: var(--neutral-700); margin-top: 0.25rem;">
+            Your current attendance of {{ plan.current_attendance_pct }}% satisfies the required {{ plan.target_percent }}% threshold.
+          </div>
+        {% elif plan.is_recoverable %}
+          <div style="font-size: 0.8rem; color: var(--text-muted); text-transform: uppercase;">Consecutive Lectures Needed</div>
+          <div style="font-size: 2rem; font-weight: 900; color: var(--warning); margin: 0.2rem 0;">
+            {{ plan.consecutive_lectures_needed }} <span style="font-size: 1rem; font-weight: 600; color: var(--text-muted);">Lectures</span>
+          </div>
+          <div style="font-size: 0.85rem; color: var(--neutral-700);">
+            Must attend the next {{ plan.consecutive_lectures_needed }} consecutive classes with zero absences to reach {{ plan.target_percent }}%.
+          </div>
+        {% else %}
+          <div style="display: flex; align-items: center; gap: 0.5rem; color: var(--danger); font-weight: 700; font-size: 0.95rem;">
+            &cross; Recovery Impossible Under Schedule
+          </div>
+          <div style="font-size: 0.85rem; color: #7f1d1d; margin-top: 0.25rem;">
+            {{ plan.recommendation }}
+          </div>
+        {% endif %}
+      </div>
+
+      <div style="font-size: 0.85rem; color: var(--neutral-600); line-height: 1.4;">
+        <strong>Recommendation:</strong><br>
+        {{ plan.recommendation }}
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,98 @@
+{% extends "base.html" %}
+
+{% block title %}Defaulter Notices Archive &bull; HOD &bull; Smart Attendance{% endblock %}
+
+{% block content %}
+<div class="dashboard-container">
+  <!-- Top Navigation Header -->
+  <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.25rem; flex-wrap: wrap; gap: 1rem;">
+    <div>
+      <div style="font-size: 0.88rem; color: var(--text-muted); margin-bottom: 0.25rem;">
+        <a href="{{ url_for('hod.dashboard') }}" style="color: var(--primary); text-decoration: none;">&larr; HOD Dashboard</a>
+        <span> / </span>
+        <span>Notices Archive</span>
+      </div>
+      <h1 style="font-size: 1.6rem; font-weight: 800; color: var(--neutral-900);">Official Defaulter Notices Archive</h1>
+    </div>
+
+    <div>
+      <a href="{{ url_for('hod.defaulter_list') }}" class="btn btn-primary" style="font-weight: 700;">
+        Generate New Notice &rarr;
+      </a>
+    </div>
+  </div>
+
+  <!-- Sub-Navigation Tabs -->
+  <div style="display: flex; gap: 0.6rem; margin-bottom: 1.5rem; border-bottom: 2px solid var(--neutral-200); padding-bottom: 0.75rem;" class="no-print">
+    <a href="{{ url_for('hod.defaulter_list') }}" class="btn btn-outline btn-sm" style="font-weight: 600;">
+      Live Evaluation (Live DB)
+    </a>
+    <a href="{{ url_for('hod.list_snapshots') }}" class="btn btn-primary btn-sm" style="font-weight: 700;">
+      Published Notices Archive
+    </a>
+  </div>
+
+  <div class="card" style="overflow: hidden; box-shadow: var(--shadow-sm);">
+    <div style="padding: 1.25rem 1.5rem; background: #ffffff; border-bottom: 1px solid var(--neutral-200); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem;">
+      <h2 style="font-size: 1.15rem; font-weight: 800; color: var(--neutral-900);">
+        Archived Official Defaulter Notices ({{ snapshots|length }})
+      </h2>
+      <span style="font-size: 0.85rem; color: var(--text-muted);">Permanent Institutional Records</span>
+    </div>
+
+    <div class="table-responsive">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th style="width: 120px;">Notice ID</th>
+            <th style="width: 170px;">Published Date</th>
+            <th>Title</th>
+            <th style="width: 150px;">Scope</th>
+            <th>Policy Applied</th>
+            <th style="width: 160px; text-align: center;">Standing</th>
+            <th style="width: 140px;">Published By</th>
+            <th style="width: 130px; text-align: right;">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for snap in snapshots %}
+          <tr>
+            <td><span class="id-pill" style="font-weight: 700;">#NOT-{{ snap.id }}</span></td>
+            <td>
+              <strong style="color: var(--neutral-900);">{{ snap.published_at.strftime('%b %d, %Y') }}</strong>
+              <div style="font-size: 0.8rem; color: var(--text-muted);">{{ snap.published_at.strftime('%I:%M %p') }}</div>
+            </td>
+            <td>
+              <strong style="color: var(--neutral-900); font-size: 0.95rem;">{{ snap.title }}</strong>
+            </td>
+            <td>
+              <span style="font-weight: 600; color: var(--neutral-800);">
+                {% if snap.academic_class %}{{ snap.academic_class.name }}{% else %}All Classes{% endif %}
+              </span>
+              {% if snap.subject %}<div style="font-size: 0.8rem; color: var(--text-muted);">{{ snap.subject.code }}</div>{% endif %}
+            </td>
+            <td style="font-size: 0.85rem; color: var(--neutral-700); line-height: 1.4;">{{ snap.policy_summary }}</td>
+            <td style="text-align: center;">
+              <span class="status-pill defaulter" style="font-size: 0.78rem;">✕ {{ snap.defaulter_count }} Defaulters</span>
+            </td>
+            <td style="font-size: 0.85rem; color: var(--neutral-700);">{{ snap.publisher.name if snap.publisher else 'HOD Office' }}</td>
+            <td style="text-align: right;">
+              <div style="display: flex; gap: 0.4rem; justify-content: flex-end;">
+                <a href="{{ url_for('hod.view_snapshot', snapshot_id=snap.id) }}" class="btn btn-outline btn-sm" style="font-size: 0.82rem;">View</a>
+                <a href="{{ url_for('hod.export_snapshot_csv', snapshot_id=snap.id) }}" class="btn btn-outline btn-sm" style="font-size: 0.82rem;">CSV</a>
+              </div>
+            </td>
+          </tr>
+          {% else %}
+          <tr>
+            <td colspan="8" style="text-align: center; padding: 3rem; color: var(--text-muted);">
+              No published notices found in the archive.
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+
+{% block title %}User Profile &bull; Smart Attendance{% endblock %}
+
+{% block content %}
+<div style="max-width: 600px; margin: 2rem auto;">
+  <div class="card" style="padding: 2rem;">
+    <div style="display: flex; align-items: center; gap: 1rem; margin-bottom: 1.5rem; padding-bottom: 1rem; border-bottom: 1px solid var(--surface-border);">
+      <div class="brand-icon" style="width: 50px; height: 50px; font-size: 1.3rem;">{{ user.name[:2].upper() }}</div>
+      <div>
+        <h2 style="font-size: 1.3rem; font-weight: 700; color: var(--neutral-900);">{{ user.name }}</h2>
+        <span class="role-badge role-{{ user.role.lower() }}" style="margin-top: 0.25rem;">{{ user.role }}</span>
+      </div>
+    </div>
+
+    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; font-size: 0.92rem;">
+      <div>
+        <span style="color: var(--text-muted); font-size: 0.8rem; text-transform: uppercase;">Username</span>
+        <div style="font-weight: 600; margin-top: 0.2rem;">{{ user.username }}</div>
+      </div>
+      <div>
+        <span style="color: var(--text-muted); font-size: 0.8rem; text-transform: uppercase;">Official Email</span>
+        <div style="font-weight: 600; margin-top: 0.2rem;">{{ user.email }}</div>
+      </div>
+      <div>
+        <span style="color: var(--text-muted); font-size: 0.8rem; text-transform: uppercase;">Department</span>
+        <div style="font-weight: 600; margin-top: 0.2rem;">{{ user.department }}</div>
+      </div>
+      <div>
+        <span style="color: var(--text-muted); font-size: 0.8rem; text-transform: uppercase;">Account Status</span>
+        <div style="font-weight: 600; margin-top: 0.2rem; color: var(--success);">Active</div>
+      </div>
+    </div>
+
+    {% if user.role == "STUDENT" and user.student_profile %}
+    <div style="margin-top: 1.5rem; padding-top: 1.5rem; border-top: 1px solid var(--surface-border);">
+      <h3 style="font-size: 1.05rem; font-weight: 700; margin-bottom: 0.75rem;">Student Academic Details</h3>
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; font-size: 0.92rem;">
+        <div>
+          <span style="color: var(--text-muted); font-size: 0.8rem; text-transform: uppercase;">Student ID</span>
+          <div style="font-weight: 600; margin-top: 0.2rem;">{{ user.student_profile.student_id }}</div>
+        </div>
+        <div>
+          <span style="color: var(--text-muted); font-size: 0.8rem; text-transform: uppercase;">Roll Number</span>
+          <div style="font-weight: 600; margin-top: 0.2rem;">#{{ user.student_profile.roll_number or 'Unassigned' }}</div>
+        </div>
+        <div>
+          <span style="color: var(--text-muted); font-size: 0.8rem; text-transform: uppercase;">Class / Division</span>
+          <div style="font-weight: 600; margin-top: 0.2rem;">{{ user.student_profile.academic_class.name if user.student_profile.academic_class else 'General' }}</div>
+        </div>
+      </div>
+    </div>
+    {% endif %}
+
+    <div style="margin-top: 2rem; display: flex; justify-content: flex-end;">
+      <a href="{{ url_for('auth.logout') }}" class="btn btn-outline" style="color: var(--danger); border-color: var(--danger);">Sign Out</a>
+    </div>
+  </div>
+</div>
+{% endblock %}

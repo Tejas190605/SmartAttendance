@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+
+{% block title %}Attendance Policy &amp; Deadlines &bull; HOD &bull; Smart Attendance{% endblock %}
+
+{% block content %}
+<div style="max-width: 680px; margin: 1.5rem auto;">
+  <div style="margin-bottom: 1rem; font-size: 0.88rem; color: var(--text-muted);">
+    <a href="{{ url_for('hod.dashboard') }}" style="color: var(--primary); text-decoration: none;">&larr; HOD Dashboard</a>
+    <span> / </span>
+    <span>Policy Configuration</span>
+  </div>
+
+  <div class="card" style="padding: 2rem;">
+    <h1 style="font-size: 1.4rem; font-weight: 800; color: var(--neutral-900); margin-bottom: 0.5rem;">
+      Department Attendance Policy
+    </h1>
+    <p style="color: var(--text-muted); font-size: 0.9rem; margin-bottom: 1.75rem;">
+      Configure required minimum attendance percentage, defaulter risk warnings, exemption computation mode, and recovery deadlines for the <strong>Department of {{ policy.department }}</strong>.
+    </p>
+
+    <form method="POST" action="{{ url_for('hod.policy_settings') }}">
+      <div class="form-group" style="margin-bottom: 1.25rem;">
+        <label for="min_attendance_percent" style="display: block; font-weight: 600; font-size: 0.88rem; margin-bottom: 0.4rem;">
+          Minimum Required Attendance Percentage (%)
+        </label>
+        <input type="number" id="min_attendance_percent" name="min_attendance_percent" class="form-control" value="{{ policy.min_attendance_percent }}" step="0.1" min="10" max="100" required style="width: 100%; padding: 0.7rem 0.9rem;">
+        <span style="font-size: 0.8rem; color: var(--text-muted); margin-top: 0.25rem; display: block;">
+          Students falling strictly below this percentage are classified as <strong>DEFAULTERS</strong>. Standard university requirement is 75.0%.
+        </span>
+      </div>
+
+      <div class="form-group" style="margin-bottom: 1.25rem;">
+        <label for="at_risk_threshold_percent" style="display: block; font-weight: 600; font-size: 0.88rem; margin-bottom: 0.4rem;">
+          At-Risk Warning Threshold (%)
+        </label>
+        <input type="number" id="at_risk_threshold_percent" name="at_risk_threshold_percent" class="form-control" value="{{ policy.at_risk_threshold_percent }}" step="0.1" min="10" max="100" required style="width: 100%; padding: 0.7rem 0.9rem;">
+        <span style="font-size: 0.8rem; color: var(--text-muted); margin-top: 0.25rem; display: block;">
+          Students between the minimum threshold and this value receive an <strong>AT-RISK</strong> warning badge (typically 80.0%).
+        </span>
+      </div>
+
+      <div class="form-group" style="margin-bottom: 1.25rem;">
+        <label for="exemption_mode" style="display: block; font-weight: 600; font-size: 0.88rem; margin-bottom: 0.4rem;">
+          Approved Medical &amp; Duty Exemption Calculation Policy
+        </label>
+        <select id="exemption_mode" name="exemption_mode" class="form-control" style="width: 100%; padding: 0.7rem 0.9rem;">
+          <option value="EXCLUDE_FROM_TOTAL" {% if policy.exemption_mode == 'EXCLUDE_FROM_TOTAL' %}selected{% endif %}>
+            Exclude Approved Leaves from Total Denominator (Recommended: Attended / (Total - Excused))
+          </option>
+          <option value="ADD_TO_ATTENDED" {% if policy.exemption_mode == 'ADD_TO_ATTENDED' %}selected{% endif %}>
+            Add Approved Leaves to Attended Lectures ((Attended + Excused) / Total)
+          </option>
+        </select>
+        <span style="font-size: 0.8rem; color: var(--text-muted); margin-top: 0.25rem; display: block;">
+          Approved certificates do NOT falsify physical scan logs; they adjust the formula used for institutional defaulter evaluation.
+        </span>
+      </div>
+
+      <div class="form-group" style="margin-bottom: 1.75rem;">
+        <label for="defaulter_deadline" style="display: block; font-weight: 600; font-size: 0.88rem; margin-bottom: 0.4rem;">
+          Announced Defaulter Recovery Deadline
+        </label>
+        <input type="date" id="defaulter_deadline" name="defaulter_deadline" class="form-control" value="{{ policy.defaulter_deadline or '' }}" style="width: 100%; padding: 0.7rem 0.9rem;">
+        <span style="font-size: 0.8rem; color: var(--text-muted); margin-top: 0.25rem; display: block;">
+          This date is displayed on student dashboards and used by the Recovery Calculator to determine feasibility.
+        </span>
+      </div>
+
+      <div style="display: flex; justify-content: flex-end; gap: 0.75rem; border-top: 1px solid var(--surface-border); padding-top: 1.25rem;">
+        <a href="{{ url_for('hod.dashboard') }}" class="btn btn-outline">Cancel</a>
+        <button type="submit" class="btn btn-primary" style="font-weight: 700;">Save Policy Settings</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
