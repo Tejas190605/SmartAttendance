@@ -225,6 +225,8 @@ def demo_portal(role):
 
     from scripts.seed_demo_accounts import seed_accounts
     seed_accounts()
+    from app.demo_seed import seed_rich_demo_dataset
+    seed_rich_demo_dataset()
 
     target_user = (
         User.query.filter_by(role="TEACHER", username="prof_patil").first()
@@ -245,4 +247,21 @@ def demo_portal(role):
     session["department"] = target_user.department
     flash(f"Cloud Demo Session active: {target_user.name} ({target_user.role}).", "success")
     return redirect(get_portal_redirect(target_user.role))
+
+
+@auth_bp.route("/demo/scenarios")
+def demo_scenarios():
+    """Return 25 synthetic attendance scenarios and summary counts for portfolio verification."""
+    from flask import jsonify
+    from app.demo_seed import ATTENDANCE_SCENARIOS, seed_rich_demo_dataset
+    from app.models import Student, LectureSession, Attendance
+    seed_rich_demo_dataset()
+    return jsonify({
+        "scenarios_count": len(ATTENDANCE_SCENARIOS),
+        "students_count": Student.query.count(),
+        "lectures_count": LectureSession.query.count(),
+        "attendance_events_count": Attendance.query.count(),
+        "arduino_enabled": bool(current_app.config.get("ARDUINO_ENABLED", False)),
+        "scenarios": ATTENDANCE_SCENARIOS,
+    })
 
