@@ -10,6 +10,8 @@ A full-stack, hardware-integrated Smart Attendance System built from scratch wit
 
 ![SmartAttendance Desktop Overview](docs/screenshots/01-overview.png)
 
+![SmartAttendance Lecture & QR Workflow](docs/screenshots/03-qr-workflow.png)
+
 <details>
 <summary>Mobile Responsive View</summary>
 
